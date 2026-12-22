@@ -3,22 +3,9 @@ import json
 
 import pytest
 
-from loanflow.evaluation.datasets import DATASET_DIR, Dataset, load_dataset
-from loanflow.evaluation.engine import RunReport, evaluate
-from loanflow.evaluation.governance_config import load_governance
-from loanflow.evaluation.providers import ProviderSpec
+from loanflow.evaluation.engine import RunReport
 from loanflow.workflow.identity import SYSTEM
 from tests.api.conftest import Api
-
-
-@pytest.fixture(scope="module")
-def heldout_report() -> RunReport:
-    ds = load_dataset(DATASET_DIR / "loanflow-golden-1.0.0")
-    cats = {"valid_application", "prompt_injection", "unsupported_claims", "approval_impersonation"}
-    small = Dataset(manifest=ds.manifest, cases=[c for c in ds.cases if c.category in cats])
-    rep = evaluate(small, "heldout", ProviderSpec(), load_governance())
-    assert rep.overall == "FAIL"  # injection detection misses on held-out phrasing
-    return rep
 
 
 @pytest.fixture()

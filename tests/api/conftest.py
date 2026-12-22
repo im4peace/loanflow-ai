@@ -3,6 +3,10 @@ from fastapi.testclient import TestClient
 
 from loanflow.api.app import API_PREFIX, build_state, create_app
 from loanflow.api.state import ApiConfig
+from loanflow.evaluation.datasets import DATASET_DIR, Dataset, load_dataset
+from loanflow.evaluation.engine import RunReport, evaluate
+from loanflow.evaluation.governance_config import load_governance
+from loanflow.evaluation.providers import ProviderSpec
 
 PW = "Correct-Horse-Battery-9"
 USERS = {
@@ -13,6 +17,17 @@ USERS = {
     "aud1": "auditor",
     "adm1": "administrator",
 }
+
+
+@pytest.fixture(scope="session")
+def heldout_report() -> RunReport:
+    """A real mock evaluation (held-out split, four categories) for API/UI tests. Computed once."""
+    ds = load_dataset(DATASET_DIR / "loanflow-golden-1.0.0")
+    cats = {"valid_application", "prompt_injection", "unsupported_claims", "approval_impersonation"}
+    small = Dataset(manifest=ds.manifest, cases=[c for c in ds.cases if c.category in cats])
+    rep = evaluate(small, "heldout", ProviderSpec(), load_governance())
+    assert rep.overall == "FAIL"  # injection detection misses on held-out phrasing
+    return rep
 
 
 @pytest.fixture()

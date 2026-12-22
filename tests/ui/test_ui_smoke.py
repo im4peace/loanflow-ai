@@ -19,7 +19,7 @@ from loanflow.ui.client import (  # noqa: E402
 from tests.api.conftest import PW  # noqa: E402
 
 SCREENS = ["dashboard", "application", "pipeline", "control_tower", "workbench",
-           "integrations", "audit", "demo"]  # fmt: skip
+           "integrations", "audit", "evaluation", "demo"]  # fmt: skip
 
 
 def _script(screen: str, api, user):

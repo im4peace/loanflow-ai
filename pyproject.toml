@@ -30,6 +30,8 @@ ui = [
     "streamlit>=1.50,<2",
     "requests>=2.31",  # the UI reaches the API over HTTP only
 ]
+# Phase 5. Browser-level end-to-end tests only; never needed to run the application.
+e2e = ["playwright>=1.49,<2"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

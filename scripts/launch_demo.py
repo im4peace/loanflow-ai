@@ -14,7 +14,9 @@ API = "http://127.0.0.1:8000/api/v1/health"
 
 def main() -> int:
     py = sys.executable
-    subprocess.run([py, str(ROOT / "scripts" / "setup_demo.py")], check=True, cwd=ROOT)
+    subprocess.run(
+        [py, str(ROOT / "scripts" / "setup_demo.py"), "--with-evaluation"], check=True, cwd=ROOT
+    )
     api = subprocess.Popen([py, "-m", "loanflow.api.server", "--port", "8000"], cwd=ROOT)
     ui = None
     try:

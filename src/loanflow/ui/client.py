@@ -45,6 +45,7 @@ class ApiClient:
     # ------------------------------------------------------------ transport
     def _call(self, method: str, path: str, **kw) -> Any:
         headers = dict(kw.pop("headers", {}))
+        raw = kw.pop("raw", False)  # return the body text untouched (exports must keep their bytes)
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
         try:
@@ -56,7 +57,7 @@ class ApiClient:
         if r.status_code == 204:
             return None
         ctype = r.headers.get("content-type", "")
-        data = r.json() if "json" in ctype else r.text
+        data = r.json() if "json" in ctype and not (raw and r.status_code < 400) else r.text
         if r.status_code >= 400:
             err = data.get("error", {}) if isinstance(data, dict) else {}
             cls = SessionExpiredError if r.status_code == 401 and self.token else ApiError
@@ -179,3 +180,42 @@ class ApiClient:
 
     def demo_scenarios(self) -> dict:
         return self.get("/demo/scenarios")
+
+    # ------------------------------------------------------------ evaluation and governance
+    def evaluations(self, limit: int = 50) -> dict:
+        return self.get("/evaluations", limit=limit)
+
+    def evaluation(self, run_id: str) -> dict:
+        return self.get(f"/evaluations/{run_id}")
+
+    def latest_evaluation(self, **filters) -> dict:
+        return self.get("/evaluations/latest", **filters)
+
+    def evaluation_export(self, run_id: str) -> str:
+        return self._call("GET", f"/evaluations/{run_id}/export", raw=True)
+
+    def evaluation_exceptions(self, run_id: str | None = None) -> dict:
+        return self.get("/evaluations/exceptions", run_id=run_id)
+
+    def raise_evaluation_exception(self, run_id: str, metric_key: str, justification: str) -> dict:
+        return self.post(
+            f"/evaluations/{run_id}/exceptions",
+            {"metric_key": metric_key, "justification": justification},
+        )
+
+    def decide_evaluation_exception(self, exception_id: str, accept: bool, reason: str) -> dict:
+        return self.post(
+            f"/evaluations/exceptions/{exception_id}/decision", {"accept": accept, "reason": reason}
+        )
+
+    def governance_registry(self) -> dict:
+        return self.get("/governance/registry")
+
+    def request_model_change(self, body: dict) -> dict:
+        return self.post("/governance/model-changes", body)
+
+    def decide_model_change(self, request_id: str, approve: bool, reason: str) -> dict:
+        return self.post(
+            f"/governance/model-changes/{request_id}/decision",
+            {"approve": approve, "reason": reason},
+        )

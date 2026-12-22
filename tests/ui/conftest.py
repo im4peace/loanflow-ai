@@ -1,1 +1,1 @@
-from tests.api.conftest import client, state  # noqa: F401  (shared in-process API fixtures)
+from tests.api.conftest import client, heldout_report, state  # noqa: F401  (shared in-process API fixtures)

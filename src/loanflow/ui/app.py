@@ -13,6 +13,7 @@ from loanflow.ui.screens import (
     control_tower,
     dashboard,
     demo,
+    evaluation,
     integrations,
     pipeline,
     workbench,
@@ -27,6 +28,7 @@ PAGES = [
     ("Underwriting workbench", workbench, "workbench", ":material/gavel:"),
     ("Integration monitoring", integrations, "integrations", ":material/hub:"),
     ("Audit & governance", audit, "audit", ":material/policy:"),
+    ("Evaluation center", evaluation, "evaluation", ":material/fact_check:"),
     ("Demo mode", demo, "demo", ":material/play_circle:"),
 ]
 

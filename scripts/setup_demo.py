@@ -24,9 +24,33 @@ ACCOUNTS = [
 ]
 
 
+def _record_mock_evaluations(state) -> None:
+    """Fresh, offline mock runs recorded for the Evaluation Center. Skipped when already stored."""
+    from loanflow.evaluation.datasets import DATASET_DIR, load_dataset
+    from loanflow.evaluation.engine import evaluate
+    from loanflow.evaluation.providers import ProviderSpec
+    from loanflow.workflow.identity import SYSTEM
+
+    if any(r["provider_kind"] == "mock" for r in state.governance.store.list_runs(200)):
+        print("Mock evaluation runs already recorded.")
+        return
+    ds = load_dataset(DATASET_DIR / "loanflow-golden-1.0.0")
+    for split in ("dev", "heldout"):
+        rep = evaluate(ds, split, ProviderSpec(), state.gov_config)
+        state.governance.record_run(rep, SYSTEM)
+        print(
+            f"Recorded mock evaluation: split={split} overall={rep.overall} digest={rep.metrics_digest[:12]}"
+        )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--reset", action="store_true", help="delete the local demo database first")
+    ap.add_argument(
+        "--with-evaluation",
+        action="store_true",
+        help="run and record the offline MOCK evaluations (dev + held-out, ~40 s) if none are stored",
+    )
     args = ap.parse_args()
     cfg = config_from_env()
     db = Path(cfg.db_path)
@@ -45,6 +69,8 @@ def main() -> int:
         except UserError as exc:
             if "already exists" not in str(exc):
                 raise
+    if args.with_evaluation:
+        _record_mock_evaluations(state)
     state.svc.repos.db.close()
     if created:
         header = "LOCAL DEMO CREDENTIALS - synthetic data only - never commit or reuse\n"
