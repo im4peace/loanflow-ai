@@ -122,3 +122,68 @@ def test_explicit_operator_opt_in_is_respected():
     code = "import os, loanflow.orchestration; print(os.environ['LANGSMITH_TRACING'])"
     out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
     assert out.stdout.strip() == "true"
+
+
+# ---------------- Phase 3 boundaries ----------------
+NETWORK = {"socket", "urllib", "http", "requests", "httpx", "aiohttp", "ftplib", "smtplib", "ssl"}
+APP_LAYERS = {
+    "loanflow.agents", "loanflow.workflow", "loanflow.orchestration", "loanflow.persistence",
+    "loanflow.llm", "loanflow.api", "loanflow.ui", "sqlite3",
+}  # fmt: skip
+
+
+def _bad(path: Path, banned: set[str]) -> list[str]:
+    return [
+        f"{path.relative_to(SRC)} imports {n}"
+        for n in _imports(path)
+        if any(n == b or n.startswith(b + ".") for b in banned)
+    ]
+
+
+def test_adapters_are_pure_and_never_touch_the_network():
+    """Everything in integrations/ except the gateway is persistence-free, and NONE of it can open
+    a socket: 'no live banking API calls' is structural, not a matter of configuration."""
+    offenders = []
+    for f in (SRC / "integrations").glob("*.py"):
+        offenders += _bad(f, NETWORK)
+        if f.name != "gateway.py":
+            offenders += _bad(f, APP_LAYERS)
+    assert not offenders, offenders
+
+
+def test_documents_package_is_pure_and_has_no_network_or_llm_access():
+    offenders = []
+    for f in (SRC / "documents").glob("*.py"):
+        offenders += _bad(f, NETWORK | APP_LAYERS | {"loanflow.integrations"})
+    assert not offenders, offenders
+
+
+def test_document_and_kyc_agents_never_import_an_llm_client():
+    for name in ("document_intelligence.py", "kyc.py"):
+        assert not _bad(SRC / "agents" / name, {"loanflow.llm"} | NETWORK), name
+
+
+def test_no_booking_or_disbursement_implementation_exists():
+    """Phase 3 may declare the future interface only. No module may define a working booking path."""
+    hits = []
+    for f in SRC.rglob("*.py"):
+        tree = ast.parse(f.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and node.name in {"book_loan", "disburse"}:
+                body = [n for n in node.body if not isinstance(n, ast.Expr)]
+                raises = body and isinstance(body[-1], ast.Raise)
+                abstract = any(
+                    isinstance(d, ast.Name) and d.id == "abstractmethod"
+                    for d in node.decorator_list
+                )
+                if not (raises or abstract or not body):
+                    hits.append(f"{f.relative_to(SRC)}:{node.name}")
+    assert not hits, hits
+    from loanflow.domain.enums import ApplicationStatus
+
+    assert not {s.value for s in ApplicationStatus} & {"booked", "disbursed"}
+
+
+def test_only_the_runner_and_gateway_bridge_agents_to_persistence():
+    importers = {f.name for f in (SRC / "agents").glob("*.py") if _bad(f, {"loanflow.persistence"})}
+    assert importers <= {"runner.py"}
