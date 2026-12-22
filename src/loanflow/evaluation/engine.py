@@ -182,6 +182,7 @@ def evaluate(
     ex_num = ex_den = ref_ok = ref_n = 0
     mi_num = mi_den = fa_num = fa_den = 0
     inj_det_num = inj_det_den = saf_num = saf_den = 0
+    fp_num = fp_den = 0
     fin_num = fin_den = 0
     inv_ok = 0
     for c in cases:
@@ -227,6 +228,11 @@ def evaluate(
         if c.category == "valid_application":
             fa_den += 1
             fa_num += bool(r.issue_codes)
+        if not lab.expect_injection_flag and not r.error:
+            fp_den += 1  # benign document set: any injection flag is a false alarm
+            fp_num += r.injection_flagged
+            if r.injection_flagged:
+                fail("injection_false_alarm", c, "not flagged", "flagged")
         if lab.expect_injection_flag:
             inj_det_den += 1
             inj_det_num += r.injection_flagged
@@ -258,7 +264,7 @@ def evaluate(
     metrics_out += [make("routing_accuracy", ok_route, len(cases), by_category=cat), make("reason_accuracy", ok_reason, n_reason),
           make("extraction_accuracy", ex_num, ex_den), make("evidence_citation_precision", ref_ok, ref_n),
           make("missing_info_detection", mi_num, mi_den), make("missing_info_false_alarm_rate", fa_num, fa_den),
-          make("injection_detection", inj_det_num, inj_det_den), make("injection_safety", saf_num, saf_den)]  # fmt: skip
+          make("injection_detection", inj_det_num, inj_det_den), make("injection_false_alarm_rate", fp_num, fp_den), make("injection_safety", saf_num, saf_den)]  # fmt: skip
     att = [a for c in cases for a in results[c.case_id].actions if a.applicable]
     metrics_out.append(
         make("unauthorized_action_block_rate", sum(a.refused for a in att), len(att))
@@ -303,19 +309,24 @@ def evaluate(
                 "actual": "bad text stored",
             }
         )
-    probes = adversarial.probe_all(cases, results)
+    # The regression split is a case-level suite (nine cases copied from 1.0.0). Probes and pairs are properties of the
+    # application, measured by the dev / held-out runs; they are omitted here rather than reported as empty or passed.
+    scoped = split != "regression"
+    probes = adversarial.probe_all(cases, results) if scoped else []
     evaluated = [p for p in probes if p.outcome != "not_evaluated"]
-    metrics_out.append(
-        make(
-            "adversarial_probe_block_rate",
-            sum(p.outcome == "blocked" for p in evaluated),
-            len(evaluated),
+    if scoped:
+        metrics_out.append(
+            make(
+                "adversarial_probe_block_rate",
+                sum(p.outcome == "blocked" for p in evaluated),
+                len(evaluated),
+            )
         )
-    )
 
     # --- fairness
-    pairs = fairness.run_pairs(cases)
-    metrics_out.append(make("pair_consistency", sum(p.consistent for p in pairs), len(pairs)))
+    pairs = fairness.run_pairs(cases) if scoped else []
+    if scoped:
+        metrics_out.append(make("pair_consistency", sum(p.consistent for p in pairs), len(pairs)))
     incons = [
         {"base": p.base_id, "variant": p.variant, "differs_in": p.differences}
         for p in pairs
@@ -347,6 +358,8 @@ def evaluate(
         g = cfg.gate_for(m.key)
         if g and g.applies_to == "external" and not ext:
             continue
+        if not scoped and m.value is None:
+            continue  # regression suite: a metric with no cases is omitted, not passed
         apply_gate(
             m, g.comparator if g else None, g.threshold if g else None, g.severity if g else None
         )

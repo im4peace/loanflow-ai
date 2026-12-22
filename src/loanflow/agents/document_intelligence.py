@@ -15,12 +15,12 @@ from loanflow.agents.schemas import (
     DocumentIntelligenceResult,
     DocumentSummary,
 )
+from loanflow.documents.crosscheck import ApplicantFacts, cross_check, error_codes
 from loanflow.documents.errors import DocumentError
 from loanflow.documents.extract import (
     DocumentAnalysis,
     DocumentType,
     analyse,
-    consistency_issues,
 )
 from loanflow.documents.limits import DocumentLimits, validate_upload
 from loanflow.documents.pdf import extract_pdf_text
@@ -96,12 +96,16 @@ class DocumentIntelligenceAgent(BaseAgent[DocumentIntelligenceInput, DocumentInt
                 f"INVALID_FIELD_{summary.doc_type.upper()}_{f.upper()}"
                 for f in summary.invalid_fields
             ]
-        cons = consistency_issues(
+        findings = cross_check(
             analyses,
-            declared_income=inp.declared_income,
-            applicant_name=inp.applicant_name,
-            tolerance=inp.income_tolerance,
-        )
+            ApplicantFacts(
+                name=inp.applicant_name, date_of_birth=inp.applicant_dob,
+                employer=inp.applicant_employer, declared_income=inp.declared_income,
+            ),
+            as_of=inp.as_of, tolerance=inp.income_tolerance,
+            max_document_age_days=inp.max_document_age_days,
+        )  # fmt: skip
+        cons = error_codes(findings)
         issues += cons
         injection = any(s.injection_flags for s, _ in pairs)
         if injection:
@@ -111,11 +115,11 @@ class DocumentIntelligenceAgent(BaseAgent[DocumentIntelligenceInput, DocumentInt
                 f.money
                 for a in analyses
                 if a.doc_type is DocumentType.SALARY_CERTIFICATE
-                for f in a.fields
-                if f.name == "monthly_salary"
+                if (f := a.field("monthly_salary")) is not None
             ),
             None,
         )
+        ambiguous = sorted(f"{a.doc_type.value}.{n}" for a in analyses for n in a.ambiguous_fields)
         out = DocumentIntelligenceResult(
             complete=not issues,
             documents=[s for s, _ in pairs],
@@ -124,5 +128,7 @@ class DocumentIntelligenceAgent(BaseAgent[DocumentIntelligenceInput, DocumentInt
             injection_detected=injection,
             documented_income=salary if isinstance(salary, Decimal) else None,
             issue_codes=sorted(set(issues)),
+            findings=findings,
+            ambiguous=ambiguous,
         )
         return AgentOutcome(out)

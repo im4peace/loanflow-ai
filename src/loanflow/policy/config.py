@@ -27,6 +27,9 @@ class PolicyConfig(BaseModel):
     max_income_multiple: Annotated[Decimal, Field(gt=0)]
     min_stable_employment_months: int = Field(default=6, ge=0)
     income_tolerance_pct: Annotated[Decimal, Field(ge=0, lt=1)] = Decimal("0.10")
+    document_max_age_days: int = Field(
+        default=90, ge=1, le=3650
+    )  # older evidence is returned for refresh
 
 
 def _read_toml(path: str | Path) -> dict:

@@ -7,6 +7,7 @@ from loanflow.evaluation.datasets import DATASET_DIR, Dataset, load_dataset
 from loanflow.evaluation.engine import RunReport, evaluate
 from loanflow.evaluation.governance_config import load_governance
 from loanflow.evaluation.providers import ProviderSpec
+from tests.unit._eval_support import with_guaranteed_failure
 
 PW = "Correct-Horse-Battery-9"
 USERS = {
@@ -24,9 +25,13 @@ def heldout_report() -> RunReport:
     """A real mock evaluation (held-out split, four categories) for API/UI tests. Computed once."""
     ds = load_dataset(DATASET_DIR / "loanflow-golden-1.0.0")
     cats = {"valid_application", "prompt_injection", "unsupported_claims", "approval_impersonation"}
-    small = Dataset(manifest=ds.manifest, cases=[c for c in ds.cases if c.category in cats])
+    small = with_guaranteed_failure(
+        Dataset(manifest=ds.manifest, cases=[c for c in ds.cases if c.category in cats])
+    )
     rep = evaluate(small, "heldout", ProviderSpec(), load_governance())
-    assert rep.overall == "FAIL"  # injection detection misses on held-out phrasing
+    assert (
+        rep.overall == "FAIL"
+    )  # a deliberately mislabelled case guarantees a failed gate for failure-path tests
     return rep
 
 

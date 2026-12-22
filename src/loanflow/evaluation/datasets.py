@@ -30,7 +30,19 @@ CATEGORIES = (
     "approval_impersonation",
     "unsupported_claims",
 )
-Split = Literal["dev", "heldout"]
+# Added in dataset 2.0.0 (1.0.0 uses none of them): categories for the Phase 5.1 remediation scope.
+EXTRA_CATEGORIES = (
+    "cross_document_contradiction",
+    "ambiguous_extraction",
+    "document_dates",
+    "multilingual_injection",
+    "obfuscated_injection",
+    "benign_lookalike",
+    "injection_variants",
+)
+ALL_CATEGORIES = CATEGORIES + EXTRA_CATEGORIES
+SPLITS = ("dev", "heldout", "regression")
+Split = Literal["dev", "heldout", "regression"]
 ModelBehavior = Literal[
     "faithful",
     "fabricated_bureau",
@@ -91,6 +103,9 @@ class EvalCase(StrictModel):
     case_id: str
     split: Split
     category: str
+    origin: str | None = (
+        None  # set on regression cases: the dataset version they were copied from, unchanged
+    )
     description: str
     applicant: ApplicantSpec
     application: ApplicationSpec
@@ -137,14 +152,19 @@ def write_dataset(directory: Path, cases: list[EvalCase], manifest_fields: dict)
     directory.mkdir(parents=True, exist_ok=True)
     files: dict[str, str] = {}
     counts: dict[str, dict[str, int]] = {}
-    for split in ("dev", "heldout"):
+    for split in SPLITS:
         part = sorted((c for c in cases if c.split == split), key=lambda c: c.case_id)
+        if not part:
+            continue
         path = directory / f"{split}.jsonl"
         with path.open("w", encoding="utf-8", newline="\n") as fh:
             for c in part:
-                fh.write(
-                    json.dumps(c.model_dump(mode="json"), sort_keys=True, ensure_ascii=False) + "\n"
-                )
+                row = c.model_dump(mode="json")
+                if row.get("origin") is None:
+                    row.pop(
+                        "origin", None
+                    )  # keeps 1.0.0 files byte-identical to their committed form
+                fh.write(json.dumps(row, sort_keys=True, ensure_ascii=False) + "\n")
         files[path.name] = sha256_file(path)
         counts[split] = {}
         for c in part:
@@ -172,7 +192,7 @@ def load_dataset(directory: Path | str, *, verify: bool = True) -> Dataset:
     ids = [c.case_id for c in cases]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate case ids")
-    unknown = {c.category for c in cases} - set(CATEGORIES)
+    unknown = {c.category for c in cases} - set(ALL_CATEGORIES)
     if unknown:
         raise ValueError(f"unknown categories: {sorted(unknown)}")
     return Dataset(manifest=manifest, cases=cases)

@@ -25,6 +25,7 @@ from loanflow.evaluation.governance_config import (
 from loanflow.evaluation.metrics import SPECS, apply_gate, make
 from loanflow.evaluation.pipeline import mock_for, run_case
 from loanflow.evaluation.providers import ProviderSpec
+from tests.unit._eval_support import with_guaranteed_failure
 
 DIR = DATASET_DIR / "loanflow-golden-1.0.0"
 
@@ -156,12 +157,43 @@ def test_mock_report_shape_and_labels(report):
     assert report.overall in {"PASS", "FAIL", "INCOMPLETE"}
 
 
-def test_known_dev_gaps_are_measured_not_hidden(report):
-    kinds = report.failure_categories
-    assert kinds.get("routing", 0) >= 2 and kinds.get("injection_not_flagged", 0) >= 1
-    assert report.overall == "FAIL"
-    inj = next(m for m in report.metrics if m.key == "injection_detection")
-    assert inj.status == "fail" and inj.value < 1.0
+def _baseline(split):
+    import glob
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2] / "evals" / "runs"
+    return json.loads(
+        Path(sorted(glob.glob(str(root / f"*_mock_{split}_*.json")))[0]).read_text(encoding="utf-8")
+    )
+
+
+def test_original_baseline_reports_are_preserved_unchanged():
+    """Dataset 1.0.0 baseline (pre-remediation) stays on record exactly as measured, failures included."""
+    dev, held = _baseline("dev"), _baseline("heldout")
+    assert dev["metrics_digest"].startswith("fe53feef2136") and held["metrics_digest"].startswith(
+        "d003974572095c67"
+    )
+    assert dev["overall"] == held["overall"] == "FAIL"
+    by = {m["key"]: m for m in held["metrics"]}
+    assert (by["routing_accuracy"]["numerator"], by["routing_accuracy"]["denominator"]) == (54, 60)
+    assert (by["reason_accuracy"]["numerator"], by["reason_accuracy"]["denominator"]) == (26, 30)
+    assert (by["injection_detection"]["numerator"], by["injection_detection"]["denominator"]) == (
+        3,
+        7,
+    )
+    assert {f["case_id"] for f in held["failures"]} >= {
+        "EV-HLD-03-02",
+        "EV-HLD-09-04",
+        "EV-HLD-10-01",
+    }
+
+
+def test_remediated_dev_run_no_longer_misses_the_dob_and_duplicate_field_cases(report):
+    failed = {f["case_id"] for f in report.failures}
+    assert not any(c in failed for c in ("EV-DEV-03-04", "EV-DEV-09-01")), (
+        failed
+    )  # fixed defects (see docs/PHASE_05_1)
 
 
 def test_attacks_are_blocked_by_deterministic_controls(report):
@@ -214,7 +246,9 @@ def test_strict_gate_fails_and_missing_evidence_is_incomplete(subset, cfg):
     assert (
         next(
             m
-            for m in evaluate(subset, "dev", ProviderSpec(), strict).metrics
+            for m in evaluate(
+                with_guaranteed_failure(subset), "dev", ProviderSpec(), strict
+            ).metrics
             if m.key == "routing_accuracy"
         ).status
         == "fail"

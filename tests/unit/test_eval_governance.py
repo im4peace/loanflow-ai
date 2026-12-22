@@ -12,6 +12,7 @@ from loanflow.timeutil import now_dubai
 from loanflow.workflow.audit import AuditLogger
 from loanflow.workflow.errors import AccessDeniedError
 from loanflow.workflow.identity import IdentityService, Principal
+from tests.unit._eval_support import with_guaranteed_failure
 
 CFG = load_governance()
 
@@ -25,7 +26,7 @@ def reports() -> dict[str, RunReport]:
         if c.category
         in {"valid_application", "prompt_injection", "unsupported_claims", "approval_impersonation"}
     ]
-    small = Dataset(manifest=ds.manifest, cases=cases)
+    small = with_guaranteed_failure(Dataset(manifest=ds.manifest, cases=cases))
     return {
         "dev": evaluate(small, "dev", ProviderSpec(), CFG),
         "heldout": evaluate(small, "heldout", ProviderSpec(), CFG),

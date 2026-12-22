@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--dataset", default=DEFAULT_DATASET)
-    ap.add_argument("--split", choices=["dev", "heldout"], default="dev")
+    ap.add_argument("--split", choices=["dev", "heldout", "regression"], default="dev")
     ap.add_argument("--provider", choices=["mock", "openai_compatible", "ollama"], default="mock")
     ap.add_argument("--model", default="")
     ap.add_argument("--base-url", default="")

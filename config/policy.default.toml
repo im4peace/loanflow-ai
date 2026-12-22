@@ -14,3 +14,4 @@ refer_missed_payments_12m = 1    # at/above this -> referral to human review
 max_income_multiple = "20"       # amount <= multiple x monthly income, else refer
 min_stable_employment_months = 6 # employer-verified tenure at/above this -> income counted stable
 income_tolerance_pct = "0.10"    # documented vs declared income may differ by at most this fraction
+document_max_age_days = 90       # a dated document older than this is returned for a fresh copy

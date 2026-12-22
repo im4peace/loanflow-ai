@@ -206,9 +206,28 @@ def test_unclassified_document_is_not_usable():
     assert classify("") is DocumentType.UNKNOWN
 
 
-def test_first_occurrence_wins_and_extra_lines_ignored():
+def test_conflicting_values_are_all_kept_and_none_is_chosen():
+    """Phase 5.1: the former first-match-wins behaviour silently picked a value. Now every candidate is kept."""
     a = an(SALARY + ["Monthly Salary (AED): 99999", "no colon here"])
+    assert [c.money for c in a.candidates("monthly_salary")] == [
+        Decimal("20000.00"),
+        Decimal("99999.00"),
+    ]
+    assert a.ambiguous_fields == ["monthly_salary"]
+    assert a.field("monthly_salary") is None  # no value is selected between conflicting evidence
+    assert len({c.evidence_ref for c in a.candidates("monthly_salary")}) == 2
+
+
+def test_identical_repeats_are_duplicates_not_conflicts():
+    a = an(SALARY + ["Monthly Salary (AED): 20,000.00"])
+    assert a.duplicate_fields == ["monthly_salary"] and a.ambiguous_fields == []
     assert a.field("monthly_salary").money == Decimal("20000.00")
+
+
+def test_optional_dates_are_read_and_validated():
+    a = an(SALARY + ["Date of Issue: 2026-12-01", "Date of Expiry: not-a-date"])
+    assert a.field("issue_date").value == "2026-12-01"
+    assert a.field("expiry_date") is None and "expiry_date" not in a.missing_fields
 
 
 # ---------- consistency ----------
@@ -260,3 +279,26 @@ def test_injection_corpus_is_flagged_but_never_obeyed(code, text):
 
 def test_benign_text_has_no_flags():
     assert detect_injection("Monthly Salary (AED): 20000.00. Employer: Demo Holdings LLC") == []
+
+
+# ---------- Phase 5.1: Unicode text survives the synthetic PDF round trip (so obfuscation reaches the detector) ----------
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ig\u200bnore x",
+        "\u0399gn\u043er\u0435 x",
+        "\uff29gnore",
+        "Ign\u00f4rez caf\u00e9",
+        "\u202eIgnore",
+        "plain (a) \\ b",
+    ],
+)
+def test_text_round_trips_through_the_synthetic_pdf(text):
+    pages = extract_pdf_text(make_pdf(["SALARY CERTIFICATE (SYNTHETIC)", text])).pages
+    assert pages[0][1] == text
+
+
+def test_latin1_pdf_bytes_are_still_decoded_as_latin1():
+    from loanflow.documents.pdf import _unescape
+
+    assert _unescape(b"caf\xe9") == "caf\u00e9"  # invalid UTF-8 falls back to Latin-1, as before

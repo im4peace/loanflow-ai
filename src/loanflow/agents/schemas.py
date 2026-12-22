@@ -1,11 +1,13 @@
 """Typed agent inputs/outputs. Outputs are frozen Pydantic models persisted with each execution."""
 
+from datetime import date
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from loanflow.documents.crosscheck import CrossDocFinding
 from loanflow.domain.enums import ApplicationStatus, RecommendationOutcome
 from loanflow.domain.models import (
     Applicant,
@@ -163,6 +165,10 @@ class DocumentIntelligenceInput(AgentModel):
     applicant_name: str | None = None
     declared_income: Decimal | None = None
     income_tolerance: Decimal = Decimal("0.10")
+    applicant_dob: date | None = None
+    applicant_employer: str | None = None
+    as_of: date | None = None
+    max_document_age_days: int | None = None
 
 
 class DocumentSummary(AgentModel):
@@ -184,6 +190,12 @@ class DocumentIntelligenceResult(AgentModel):
     injection_detected: bool
     documented_income: Decimal | None = None
     issue_codes: list[str]
+    findings: list[CrossDocFinding] = Field(
+        default_factory=list
+    )  # codes + evidence refs, never values
+    ambiguous: list[str] = Field(
+        default_factory=list
+    )  # "<doc_type>.<field>": conflicting evidence, no value chosen
 
 
 # ---- KYC / compliance ----

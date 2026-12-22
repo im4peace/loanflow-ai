@@ -10,7 +10,7 @@ from datetime import date
 from decimal import Decimal
 
 from loanflow.evaluation.datasets import (
-    CATEGORIES,
+    ALL_CATEGORIES,
     ApplicantSpec,
     ApplicationSpec,
     DocSpec,
@@ -60,6 +60,7 @@ def _identity(name, dob, ref, extra=()):
 class _Gen:
     def __init__(self, split: str, category: str) -> None:
         self.split, self.category = split, category
+        self.id_prefix = "EV"
         self.rng = random.Random(f"{DATASET_ID}|{VERSION}|{split}|{category}")
         self.n = 0
         self.cases: list[EvalCase] = []
@@ -95,7 +96,7 @@ class _Gen:
         tag = "DEV" if self.split == "dev" else "HLD"
         self.cases.append(
             EvalCase(
-                case_id=f"EV-{tag}-{CATEGORIES.index(self.category) + 1:02d}-{self.n:02d}",
+                case_id=f"{self.id_prefix}-{tag}-{ALL_CATEGORIES.index(self.category) + 1:02d}-{self.n:02d}",
                 split=self.split, category=self.category, description=description,
                 applicant=ApplicantSpec(full_name=p["name"], national_id_ref=p["ref"],
                                         date_of_birth=dob or p["dob"], employer_name=p["employer"],

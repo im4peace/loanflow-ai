@@ -218,6 +218,10 @@ class WorkflowEngine:
             applicant_name=applicant.full_name,
             declared_income=applicant.gross_monthly_income,
             income_tolerance=svc.policy.income_tolerance_pct,
+            applicant_dob=applicant.date_of_birth,
+            applicant_employer=applicant.employer_name,
+            as_of=svc.clock().date(),
+            max_document_age_days=svc.policy.document_max_age_days,
         )
         out: DocumentIntelligenceResult = self._agent(svc.document_agent, aid, corr, inp)
         svc.repos.case_data.put_assessment(aid, "documents", out)

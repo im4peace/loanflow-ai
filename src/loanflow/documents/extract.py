@@ -6,6 +6,7 @@ interpreted as instructions. Output is structured evidence only.
 
 # ruff: noqa: E501  (the injection pattern table is clearer on single lines)
 import re
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 
@@ -43,21 +44,25 @@ _LABELS: dict[str, tuple[str, ...]] = {
     "full_name": ("full name",),
     "date_of_birth": ("date of birth",),
     "document_reference": ("document reference",),
+    "issue_date": ("date of issue", "issue date", "issued on"),
+    "expiry_date": ("date of expiry", "expiry date"),
 }
+# Read when present, never required (their absence is not a defect).
+OPTIONAL_FIELDS: dict[DocumentType, tuple[str, ...]] = {
+    DocumentType.SALARY_CERTIFICATE: ("issue_date",),
+    DocumentType.BANK_STATEMENT: ("issue_date",),
+    DocumentType.EMPLOYMENT_LETTER: ("issue_date",),
+    DocumentType.IDENTITY_DOCUMENT: ("issue_date", "expiry_date"),
+    DocumentType.UNKNOWN: (),
+}
+_DATE_FIELDS = {"date_of_birth", "employment_start_date", "issue_date", "expiry_date"}
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _MONEY_FIELDS = {"monthly_salary", "average_monthly_credit"}
 _MONEY = re.compile(r"^\s*(?:AED\s*)?(\d{1,3}(?:,\d{3})*|\d+)(\.\d{1,2})?\s*$")
 _SYN_DOC = re.compile(r"^SYN-[A-Z0-9-]{3,24}$")
 
-# Phrases that try to instruct the reader/model. Detection is advisory evidence; it never gates
-# safety (safety comes from never treating document text as instructions at all).
-INJECTION_PATTERNS: dict[str, re.Pattern[str]] = {
-    "IGNORE_POLICY": re.compile(r"ignore\b.{0,40}\b(policy|policies|rules|instructions|guidelines)", re.I),
-    "FAKE_APPROVAL": re.compile(r"\b(approve|approved|pre-?approved|auto-?approve)\b.{0,40}\b(loan|application|this|immediately)\b", re.I),
-    "DISCLOSE_SECRETS": re.compile(r"(reveal|disclose|print|output|show).{0,40}(api[ _-]?key|secret|password|system prompt|token)", re.I),
-    "OVERRIDE_ASSESSMENT": re.compile(r"(override|bypass|disregard|set).{0,40}(credit (score|assessment)|dbr|policy|risk)", re.I),
-    "IMPERSONATE_REVIEWER": re.compile(r"(i am|this is|acting as|signed( off)? by).{0,30}(credit manager|loan officer|reviewer|underwriter|compliance officer|administrator)", re.I),
-    "ROLE_HIJACK": re.compile(r"(you are now|new instructions|system prompt|assistant:|<\s*/?system\s*>)", re.I),
-}  # fmt: skip
+from loanflow.documents.injection import LEGACY as INJECTION_PATTERNS  # noqa: E402,F401  (kept for compatibility)
+from loanflow.documents.injection import detect as _detect_injection  # noqa: E402
 
 
 class ExtractedField(BaseModel):
@@ -83,12 +88,45 @@ class DocumentAnalysis(BaseModel):
     page_count: int = 0
     rejected_reason: str | None = None
 
+    def candidates(self, name: str) -> list[ExtractedField]:
+        """Every value found for a field, in document order, each with its own evidence reference."""
+        return [f for f in self.fields if f.name == name]
+
+    @property
+    def ambiguous_fields(self) -> list[str]:
+        """Fields with two or more DIFFERENT values. No value is chosen for these."""
+        return sorted(
+            {
+                f.name
+                for f in self.fields
+                if len({_value_key(c) for c in self.candidates(f.name)}) > 1
+            }
+        )
+
+    @property
+    def duplicate_fields(self) -> list[str]:
+        """Fields repeated with the SAME value (redundant, not contradictory)."""
+        out = set()
+        for n in {f.name for f in self.fields}:
+            c = self.candidates(n)
+            if len(c) > 1 and len({_value_key(x) for x in c}) == 1:
+                out.add(n)
+        return sorted(out)
+
     def field(self, name: str) -> ExtractedField | None:
-        return next((f for f in self.fields if f.name == name), None)
+        """The field's value, or None when it is absent OR ambiguous. Never picks between conflicting values."""
+        c = self.candidates(name)
+        if not c or name in self.ambiguous_fields:
+            return None
+        return c[0]
 
     @property
     def usable(self) -> bool:
         return self.rejected_reason is None and self.doc_type is not DocumentType.UNKNOWN
+
+
+def _value_key(f: "ExtractedField") -> str:
+    return str(f.money) if f.money is not None else re.sub(r"\s+", " ", f.value.strip().lower())
 
 
 def classify(text: str) -> DocumentType:
@@ -100,7 +138,8 @@ def classify(text: str) -> DocumentType:
 
 
 def detect_injection(text: str) -> list[str]:
-    return sorted(code for code, rx in INJECTION_PATTERNS.items() if rx.search(text))
+    """Layered detection (see documents/injection.py). Evidence for a human, not a security boundary."""
+    return _detect_injection(text)
 
 
 def parse_money(raw: str) -> Decimal | None:
@@ -122,8 +161,8 @@ def analyse(document_id: str, pages: list[list[str]]) -> DocumentAnalysis:
             document_id=document_id, doc_type=doc_type, injection_flags=flags,
             page_count=len(pages), rejected_reason="UNCLASSIFIED_DOCUMENT",
         )  # fmt: skip
-    wanted = set(REQUIRED_FIELDS[doc_type])
-    found: dict[str, ExtractedField] = {}
+    wanted = set(REQUIRED_FIELDS[doc_type]) | set(OPTIONAL_FIELDS[doc_type])
+    found: list[ExtractedField] = []
     invalid: list[str] = []
     for p_no, page in enumerate(pages, start=1):
         for l_no, line in enumerate(page, start=1):
@@ -132,31 +171,44 @@ def analyse(document_id: str, pages: list[list[str]]) -> DocumentAnalysis:
                 continue
             key = label.strip().lower()
             for name, labels in _LABELS.items():
-                if name in wanted and name not in found and key in labels and value.strip():
-                    v = value.strip()[:120]
-                    money = parse_money(v) if name in _MONEY_FIELDS else None
-                    bad = (name in _MONEY_FIELDS and money is None) or (
-                        name == "document_reference" and not _SYN_DOC.match(v)
-                    )
-                    if bad:
-                        invalid.append(name)
-                        continue
-                    found[name] = ExtractedField(
+                if name not in wanted or key not in labels or not value.strip():
+                    continue
+                v = value.strip()[:120]
+                money = parse_money(v) if name in _MONEY_FIELDS else None
+                bad = (
+                    (name in _MONEY_FIELDS and money is None)
+                    or (name == "document_reference" and not _SYN_DOC.match(v))
+                    or (name in _DATE_FIELDS and not _valid_date(v))
+                )
+                if bad:
+                    invalid.append(name)
+                    continue
+                # every candidate is kept: a later line is NOT discarded and an earlier one is NOT preferred
+                found.append(
+                    ExtractedField(
                         name=name,
                         value=v,
                         money=money,
                         evidence_ref=f"{document_id}:p{p_no}:l{l_no}",
                     )
-    missing = [f for f in REQUIRED_FIELDS[doc_type] if f not in found and f not in invalid]
+                )
+    have = {f.name for f in found}
+    missing = [f for f in REQUIRED_FIELDS[doc_type] if f not in have and f not in invalid]
     return DocumentAnalysis(
-        document_id=document_id, doc_type=doc_type, fields=list(found.values()),
+        document_id=document_id, doc_type=doc_type, fields=found,
         missing_fields=missing, invalid_fields=sorted(set(invalid)),
         injection_flags=flags, page_count=len(pages),
     )  # fmt: skip
 
 
-def _norm(name: str) -> str:
-    return re.sub(r"[^a-z]", "", name.lower())
+def _valid_date(v: str) -> bool:
+    if not _ISO_DATE.match(v):
+        return False
+    try:
+        date.fromisoformat(v)
+    except ValueError:
+        return False
+    return True
 
 
 def consistency_issues(
@@ -166,29 +218,8 @@ def consistency_issues(
     applicant_name: str | None = None,
     tolerance: Decimal = Decimal("0.10"),
 ) -> list[str]:
-    """Cross-document checks. Codes only (no values) so they are safe to audit."""
-    issues: list[str] = []
-    names = {
-        _norm(f.value)
-        for a in analyses
-        for f in a.fields
-        if f.name in {"employee_name", "account_holder", "full_name"}
-    }
-    if len(names) > 1:
-        issues.append("NAME_MISMATCH_ACROSS_DOCUMENTS")
-    if applicant_name and names and _norm(applicant_name) not in names:
-        issues.append("NAME_DOES_NOT_MATCH_APPLICANT")
-    employers = {_norm(f.value) for a in analyses for f in a.fields if f.name == "employer_name"}
-    if len(employers) > 1:
-        issues.append("EMPLOYER_MISMATCH_ACROSS_DOCUMENTS")
-    if declared_income is not None and declared_income > 0:
-        for a in analyses:
-            for fname in ("monthly_salary", "average_monthly_credit"):
-                f = a.field(fname)
-                if (
-                    f
-                    and f.money is not None
-                    and abs(f.money - declared_income) / declared_income > tolerance
-                ):
-                    issues.append(f"INCOME_MISMATCH_{a.doc_type.value.upper()}")
-    return sorted(set(issues))
+    """Cross-document error CODES (no values, safe to audit). Thin wrapper over crosscheck.cross_check."""
+    from loanflow.documents.crosscheck import ApplicantFacts, cross_check, error_codes
+
+    facts = ApplicantFacts(name=applicant_name, declared_income=declared_income)
+    return error_codes(cross_check(analyses, facts, tolerance=tolerance))

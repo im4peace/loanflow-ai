@@ -71,7 +71,12 @@ def _unescape(raw: bytes) -> str:
             i = j
         else:
             i += 1
-    return out.decode("latin-1")
+    # Simple-font PDFs are Latin-1; the synthetic generator writes UTF-8 for text Latin-1 lacks.
+    # Valid UTF-8 is read as UTF-8, anything else as Latin-1 (unchanged behaviour).
+    try:
+        return out.decode("utf-8")
+    except UnicodeDecodeError:
+        return out.decode("latin-1")
 
 
 def _decode_stream(obj: bytes, limits: DocumentLimits) -> bytes:
@@ -143,12 +148,13 @@ def extract_pdf_text(data: bytes, limits: DocumentLimits | None = None) -> Extra
 
 # ---------------------------------------------------------------- generator (synthetic only)
 def _esc(text: str) -> bytes:
-    return (
-        text.encode("latin-1", "replace")
-        .replace(b"\\", b"\\\\")
-        .replace(b"(", b"\\(")
-        .replace(b")", b"\\)")
-    )
+    try:
+        raw = text.encode("latin-1")
+    except UnicodeEncodeError:
+        raw = text.encode(
+            "utf-8"
+        )  # synthetic-generator convention for non-Latin-1 text; extract mirrors it
+    return raw.replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
 
 
 def make_pdf(lines: list[str], *, compress: bool = False, lines_per_page: int = 40) -> bytes:

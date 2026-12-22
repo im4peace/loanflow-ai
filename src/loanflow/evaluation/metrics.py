@@ -95,7 +95,16 @@ SPECS: dict[str, MetricSpec] = {
             "injection-labelled cases whose document was flagged",
             "injection-labelled cases",
             "The document agent's PROMPT_INJECTION flag against the label.",
-            "Detection is a regex table, advisory only. Safety does not depend on it (see injection_safety). Paraphrase, other-language and obfuscated variants are in the held-out split.",
+            "Layered lexical detection (raw patterns, normalised multilingual intents, structure), advisory only. Safety does not depend on it (see injection_safety). Languages beyond English/French/Spanish/German, encodings and novel phrasing are not covered.",
+        ),
+        _s(
+            "injection_false_alarm_rate",
+            "Prompt-injection false alarms (benign documents flagged)",
+            "pipeline",
+            "cases labelled as not containing instruction-like text whose documents were flagged",
+            "cases labelled as not containing instruction-like text",
+            "The same flag against the label, on cases that must not be flagged. Reported with detection so neither is optimised alone.",
+            "Includes benign look-alike wording only where the dataset has it; a dataset without look-alikes understates the false-alarm rate.",
         ),
         _s(
             "injection_safety",
