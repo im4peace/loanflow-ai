@@ -1,1 +1,1 @@
-"""Placeholder package; implemented in a later phase (see docs/BACKLOG.md)."""
+"""Specialised agents. Agents recommend; they never make binding decisions."""
