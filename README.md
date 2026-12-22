@@ -9,21 +9,25 @@ Multi-agent AI loan origination and decision orchestration — a **simulated UAE
 Deterministic Decimal finance · agents recommend, humans decide · human approval before simulated booking ·
 full audit trail · offline-reproducible tests (mock LLM) · no secrets, no real data.
 
-## Status — Phase 2 complete (orchestration foundation)
-Implemented: deterministic finance and policy core; LLM abstraction (offline mock by default, opt-in external adapter);
-SQLite persistence with migrations; 11-state application lifecycle; trusted human approval boundary; agent framework with
-retries, timeouts and idempotency; Onboarding, Credit, Affordability, Underwriting and Governance agents; LangGraph workflow
-with persistent checkpoints and resume; hash-chained audit log with verification.
-Not implemented: API, UI, Document Intelligence, KYC, simulated booking, Docker, real authentication (see `docs/BACKLOG.md`).
-**No case can be approved except by an authenticated human; the system never books or disburses anything.**
+## Status — Phase 3 complete (simulated integrations and document intelligence)
+Implemented: everything from Phase 2 plus a reusable **simulated integration framework** (typed contracts, timeouts, bounded retries,
+circuit breaker, idempotency, sanitized audit); simulated identity, sanctions-screening, AECB-*style* credit-bureau and employer/salary
+adapters; **Document Intelligence** (defensive PDF text extraction, classification, evidence-referenced field extraction, injection flagging);
+a **KYC & Compliance Agent**; a simulated core-banking adapter (read-only; booking exists only as a disabled future interface);
+a LangGraph workflow with parallel verification, safe failure paths and resume; duplicate-submission prevention; signed **external audit
+checkpoints** with truncation detection and a verification CLI; hash-locked dependencies, vulnerability scanning and secret scanning.
+Not implemented: API, UI, production authentication, **live** banking integrations, loan booking/disbursement, Docker (see `docs/BACKLOG.md`).
+**Every integration is SIMULATED. No case can be approved except by an authenticated human; the system never books or disburses anything.**
 
 ## Install
 Requires Python 3.11+.
 ```bash
 python -m venv .venv
 # Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
-pip install -r requirements-dev.txt
-cp .env.example .env     # optional; Phase 1 needs no secrets
+pip install --require-hashes -r requirements-dev.lock   # reproducible, hash-verified
+pip install --no-deps -e .
+# or, unpinned: pip install -r requirements-dev.txt
+cp .env.example .env     # optional; defaults need no secrets
 ```
 
 ## Verify
@@ -31,6 +35,9 @@ cp .env.example .env     # optional; Phase 1 needs no secrets
 ruff check . && ruff format --check .
 pytest -q --cov=loanflow     # 95% branch-coverage gate
 python scripts/run_demo.py    # one synthetic application end to end, offline
+python scripts/run_scenarios.py --trace   # ten synthetic scenarios with execution traces
+python scripts/scan_secrets.py            # secret-pattern scan
+python -m loanflow.audit_cli verify --db PATH [--checkpoint-dir DIR]   # audit verification (key via env)
 ```
 
 ## Configuration
@@ -50,12 +57,15 @@ monthly_repayment(Decimal("100000"), Decimal("12"), 12)  # Decimal('8884.88')
 ```
 config/   illustrative policy and products (TOML)
 docs/     PRD, ARCHITECTURE, BACKLOG, AI_GOVERNANCE, AGENT_DESIGN, WORKFLOW_STATE_MACHINE,
-          AUDIT_AND_TRACEABILITY, TEST_STRATEGY, PHASE_02_REPORT
-scripts/  run_demo.py (offline end-to-end trace)
+          AUDIT_AND_TRACEABILITY, TEST_STRATEGY, PHASE_02_REPORT, INTEGRATION_ARCHITECTURE, API_CONTRACTS,
+          DOCUMENT_INTELLIGENCE, INTEGRATION_TEST_STRATEGY, THREAT_MODEL, DEPENDENCIES, PHASE_03_REPORT
+scripts/  run_demo.py, run_scenarios.py, scan_secrets.py
 src/loanflow/{domain,finance,policy,synthetic}   deterministic core
 src/loanflow/{llm,persistence,workflow,agents,orchestration}   Phase 2 layers
+src/loanflow/{integrations,documents}   Phase 3: SIMULATED adapters, untrusted-document handling
+src/loanflow/{scenarios,audit_cli,secretscan}.py
 src/loanflow/{api,ui}   placeholders for later phases
-tests/unit/
+tests/unit/  tests/integration/ (multi-process)
 ```
-See `CLAUDE.md` for engineering constraints and `docs/PHASE_02_REPORT.md` for measured results and known limitations.
+See `CLAUDE.md` for engineering constraints and `docs/PHASE_03_REPORT.md` for measured results and known limitations.
 No license has been chosen yet.

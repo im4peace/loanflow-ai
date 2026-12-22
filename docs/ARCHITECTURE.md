@@ -49,6 +49,8 @@ flowchart TB
     LLM -.imports no app layer.-> X1[ ]
     CORE -.imports nothing above.-> X2[ ]
 ```
+Phase 3 adds `integrations/` (pure adapters; only `gateway.py` touches persistence) and `documents/` (pure parsing). Adapters and documents may not import any network library; the document and KYC agents may not import an LLM client; no working `book_loan`/`disburse` may exist (all AST-enforced).
+
 Enforced rules: core imports no outer layer or banned library; `llm` imports no application layer or domain; `persistence` imports no agent,
 workflow, llm, finance or policy code; agent modules except `runner.py` import neither persistence nor workflow nor sqlite3; only `workflow/approval.py` calls `apply_decision`.
 
@@ -108,6 +110,21 @@ reviewed data is rejected as stale.
 | ADR-23 | LangSmith tracing forced off by default | Prevent accidental data egress via a transitive dependency |
 | ADR-24 | Optimistic concurrency via `version` columns (applications, workflow state) | Detect lost updates without long locks |
 
+## 7a. Phase 3 decisions
+| ID | Decision | Reason |
+|---|---|---|
+| ADR-25 | Adapters are pure; a separate gateway owns persistence, idempotency and audit | Same reason as pure agents: a timed-out worker can be abandoned safely; I/O stays on one thread |
+| ADR-26 | Simulation is the only integration mode; `build_suite(mode != "simulation")` raises; adapters cannot import network libraries | "No live calls" is structural, not configuration |
+| ADR-27 | Document parser written in-repo (text PDFs only) | Avoids a PDF dependency and its attack surface; narrow scope documented; real-world PDFs are rejected, not guessed |
+| ADR-28 | Document agent is rule-based with no LLM | Raw document text can never reach a model |
+| ADR-29 | New graph stages exist only when `Services.integrations` is set | Phase 2 behaviour and tests unchanged; adoption is explicit |
+| ADR-30 | `verification` and `kyc` are not checkpoint-skippable; failed integration calls are never cached | A resumed run must retry what failed; idempotency makes re-running cheap |
+| ADR-31 | Compliance referral reuses `RETURNED_FOR_INFORMATION`; confirmed block uses `POLICY_INELIGIBLE` | Lifecycle (constraint #17) unchanged; a dedicated state is a backlog item |
+| ADR-32 | Only an employer-verified figure becomes an `IncomeAssessment` | Unverified income must never be silently accepted |
+| ADR-33 | Dedupe check + insert in one `BEGIN IMMEDIATE` transaction | Safe across threads and processes |
+| ADR-34 | Signed, chained audit checkpoints in a separate store (simulated external anchor) | Detects truncation/rewrite; documented as NOT an independent trust boundary |
+| ADR-35 | Hash-locked, universal lock files via `uv pip compile`; CI installs with `--require-hashes` | Reproducible builds and supply-chain visibility |
+
 ## 8. Simulated vs real
-All bureau, income and identity data is synthetic and labelled `SIMULATED_BUREAU`/`SYN-`. The only potentially external call is the LLM
+All bureau, income, identity, screening and core-banking data is synthetic and labelled `SIMULATED_*`/`SYN-`; none of it implements an official AECB, identity-service or Temenos T24 API. The only potentially external call is the LLM
 adapter, disabled unless explicitly configured. Phase 2 sends only structured, non-identifying facts to a model.

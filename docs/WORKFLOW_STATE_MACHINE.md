@@ -124,3 +124,16 @@ graph TD;
 Any exception in a node (agent failure, timeout, retry exhaustion, bug) is caught, recorded in the
 checkpoint with secrets redacted, and routed to `safe_failure`, which sets `FAILED`. It never advances
 the case. `governance` still runs, so the failure is visible in the audit trail.
+
+## Phase 3 additions (no lifecycle change)
+The 11 states and 21 transitions are unchanged. New workflow stages map onto existing states:
+
+| Outcome | Final state | Notes |
+|---|---|---|
+| Missing/unusable documents, injection flagged, document inconsistency | `RETURNED_FOR_INFORMATION` | uploading a missing document reopens the case (`SUBMITTED`) and resets the checkpoint |
+| Identity mismatch/expired/missing, screening potential match / insufficient information | `RETURNED_FOR_INFORMATION` | reuses the existing state; a dedicated compliance-review state is a backlog item |
+| Simulated confirmed screening block | `POLICY_INELIGIBLE` | no path to review or approval |
+| Integration timeout / unavailable / invalid / circuit open | `FAILED` | resumable: `FAILED -> SUBMITTED` on re-run; failed calls are retried |
+| Bureau inconsistent, income unverified or mismatched | `RETURNED_FOR_INFORMATION` | |
+| Everything verified, policy passes | `PENDING_HUMAN_REVIEW` | only a named human can move it further |
+

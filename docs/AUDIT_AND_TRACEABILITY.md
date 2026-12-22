@@ -48,12 +48,26 @@ anchored on the stored hash of event `n-1` (used by the governance step for spee
   that) and rewrite rows.
 - A hash chain proves internal consistency. It cannot, by itself, detect truncation of the tail or a full recomputed rewrite, because an attacker
   can produce a shorter or different chain that is equally self-consistent. Detection needs a **trusted checkpoint held outside the database**
-  (the latest `(sequence, hash)` published to write-once storage, a separate system, or signed and timestamped by a third party). Phase 2 provides
-  the comparison hook (`expected_head`) but **does not provide the external anchoring service**.
+  (the latest `(sequence, hash)` published to write-once storage, a separate system, or signed and timestamped by a third party). Phase 2 provided
+  the comparison hook (`expected_head`); Phase 3 adds a simulated external publisher (section 4a) but still **no independent real-world anchor**.
 - The chain is global (one sequence for all applications), so concurrent writers serialise on the write lock. SQLite is acceptable for the demo; it would need
   a different design for scale.
 - Timestamps come from the application clock, not a trusted time source.
 - Events record that something happened; they do not prove the content of an LLM interaction (prompts and raw outputs are intentionally not stored).
+
+## 4a. External checkpoints (Phase 3, simulated anchor)
+`persistence/audit_checkpoint.py` publishes `(sequence, event_hash, published_at, prev_mac, mac)` records (HMAC-SHA256, key from
+`LOANFLOW_AUDIT_CHECKPOINT_KEY`, at least 16 bytes) to an append-only JSON-lines file in a **separate directory**. Each record chains to the
+previous one. `verify_against_checkpoints` re-verifies the whole chain, authenticates and links every checkpoint, and requires each checkpointed
+`(sequence, hash)` to exist unchanged in the database. Tested outcomes: tail truncation detected; consistent full rewrite detected; forged,
+reordered or removed checkpoints detected; wrong key detected; publishing refuses a corrupt or empty log.
+
+CLI: `python -m loanflow.audit_cli verify --db PATH [--checkpoint-dir DIR] [--json]` and `publish --db PATH --checkpoint-dir DIR`
+(exit 0 verified, 1 failed, 2 configuration error; the key comes from the environment only).
+
+**This is not an independent trust boundary.** The key and both stores live on the same host: an administrator can forge a consistent history, or
+delete the checkpoint file (indistinguishable from "never published" unless the expected count is tracked elsewhere). See `THREAT_MODEL.md` section 3.
+Multi-process tests (4 spawned processes x 25 appends on one SQLite file) show a contiguous sequence and a valid chain.
 
 ## 5. Governance checks (Audit and Governance agent)
 Critical findings (any one makes `ok=false`): missing execution evidence for a completed step; missing policy evaluation or recommendation

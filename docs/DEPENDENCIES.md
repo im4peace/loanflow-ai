@@ -1,0 +1,52 @@
+# Dependency Governance
+
+Reviewed 2026-12-22 against the lock files in this repository. Results are from commands that were run, not estimates.
+
+## 1. Direct runtime dependencies (3)
+| Package | Why it is needed | Range |
+|---|---|---|
+| `pydantic` | typed, validated domain/agent/integration contracts | `>=2.6,<3` |
+| `langgraph` | the multi-agent workflow graph (the project's stated orchestration technology) | `>=1.0,<2` |
+| `tzdata` | IANA database so `Asia/Dubai` works on Windows | `>=2024.1` |
+
+Phase 3 added **no** runtime dependency: PDF handling is in-repo (`documents/pdf.py`), HMAC/hash use the standard library, and the
+CLI uses `argparse`. A test (`test_runtime_dependency_set_stays_small_and_declared`) fails if the set changes without a deliberate edit.
+Dev: `pytest`, `pytest-cov`, `ruff`. CI-only tooling (not a project dependency): `pip-audit` (`requirements-ci.txt`).
+
+## 2. Reproducibility
+`requirements.lock` (runtime, 40 pins) and `requirements-dev.lock` (48 pins) are **universal** (all platforms/Python >= 3.11) and carry
+sha256 hashes. Regenerate:
+```
+uv pip compile pyproject.toml --universal --python-version 3.11 --generate-hashes -o requirements.lock
+uv pip compile pyproject.toml --extra dev --universal --python-version 3.11 --generate-hashes -o requirements-dev.lock
+```
+Install: `pip install --require-hashes -r requirements-dev.lock && pip install --no-deps -e .`
+The suite was run from the hash-verified lock on CPython 3.11.18, 3.12.16, 3.13.2 and 3.14.7 (see `PHASE_03_REPORT.md`).
+
+## 3. Transitive supply chain (`requirements.lock`, 37 transitive packages)
+Almost all of it arrives through `langgraph` -> `langchain-core` / `langgraph-sdk` -> `langsmith`, `httpx`, `requests`, `websockets`,
+`pyyaml`, `tenacity`, `zstandard`, `xxhash`, `ormsgpack`, ... `langsmith` can ship traces to a third party if enabled. Mitigations: tracing
+variables are forced to `false` on import of `loanflow.orchestration` and in CI, and tests verify it; adapters/documents cannot import
+network libraries. The packages are still *installed*. If this exposure matters, replace `langgraph` with an in-repo graph runner
+(backlog candidate). Some resolved names are unfamiliar (`meteorjson`, `httpx2`, `httpx2-jsfetch`, `langchain-protocol`); they are
+pulled in by `langsmith`/`langgraph-sdk`/`langchain-core` and were not individually source-reviewed.
+
+## 4. Vulnerability scan
+`pip-audit -r requirements-dev.lock --no-deps --disable-pip` (pip-audit 2.10.1): **No known vulnerabilities found** on 2026-12-22.
+This reflects advisories known to the audit service on that date only. The same command runs in CI on every push and weekly; Dependabot
+is configured. Neither has run remotely yet.
+
+## 5. Licences (47 of 48 locked packages classified from installed metadata)
+Permissive throughout: MIT (22), BSD-2/3-Clause (13), Apache-2.0 / dual Apache-MIT / dual Apache-BSD (9), PSF-2.0 (1), and two with
+**MPL-2.0** (`certifi`; `meteorjson`, `MPL-2.0 AND (Apache-2.0 OR MIT)`). MPL-2.0 is file-level copyleft: using the unmodified packages as
+dependencies imposes no obligation on this repository's own code. No GPL/AGPL/LGPL package is present. Some packages declare their licence
+with several classifier spellings, so the counts are approximate groupings. **This is an engineering review, not legal advice.**
+**The repository itself has no LICENSE file; choosing one is an open owner decision**, and `pyproject.toml` carries no `license` field for that reason.
+
+## 6. Packaging tools
+Build backend raised to `setuptools>=77`; CI upgrades `pip`, `setuptools` and `wheel` before installing. The local venv's pip was 26.2.1
+(26.3.1 available) at review time.
+
+## 7. Telemetry
+No telemetry is intentionally enabled. LangSmith/LangChain tracing is off by default (forced on import, set again in CI). The only optional
+network client is the LLM adapter, which needs `LOANFLOW_LLM_PROVIDER=external` **and** `LOANFLOW_LLM_ALLOW_EXTERNAL=true` **and** a key.

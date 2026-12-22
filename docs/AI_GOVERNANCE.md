@@ -51,9 +51,18 @@ unvalidated. A bias review and disparate-impact checks are planned (Phase 6). **
   agents and mistakes inside the designed paths, not against malicious code in the process.
 - SQLite file access bypasses all application controls.
 
+## 7a. Phase 3 controls
+- **Verification is evidence, not authority.** KYC/compliance, bureau and income results feed deterministic routing; none can approve. `verified` requires identity verified AND screening clear.
+- **Unresolved is not success.** Timeouts, unavailability, invalid payloads and open circuits take a resumable safe-failure path; definitive negatives return the case to a person.
+- **Untrusted documents.** The Document Intelligence Agent uses no LLM, so raw text cannot reach a model; injection phrases are flagged and escalated; text cannot change policy, roles or workflow.
+- **Data minimisation.** Integration audit events carry ids, statuses and allow-listed fields only; request payloads are not stored; `redact()` scrubs logs.
+- **Provenance.** Each agent execution lists `integration:<adapter>:<call_id>` evidence refs.
+- **No booking.** Only a disabled `BookingGateway` interface exists; a source-tree test forbids a working implementation.
+
 ## 8. Change control
 Policy values live in `config/policy.default.toml` with a `policy_version` recorded on every evaluation and recommendation. Changes go through pull request and tests.
 
 ## 9. Limitations
 Illustrative policy; synthetic data; single-process SQLite; mock LLM by default and the real network transport untested; tamper-evident (not tamper-proof) log;
-no authentication service; no fairness or accuracy evaluation; the hash chain has no external anchor.
+no authentication service; no fairness or accuracy evaluation; the audit checkpoint store is a simulated anchor on the same machine (not an independent trust boundary); heuristic injection detection can be bypassed;
+the PDF parser handles only simple text PDFs; the circuit breaker is per process.

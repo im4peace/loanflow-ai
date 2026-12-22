@@ -19,12 +19,14 @@ Status legend: ✅ done (Phase 1) · ⬜ planned. Acceptance criteria use Given/
 - **US-2.4** Agent base class with tracing. *AC (met):* every run writes AgentExecution + AuditEvent, including failures and timeouts.
 - **US-2.5** Application state machine and human approval boundary ✅. *AC (met):* 11 states; invalid transitions rejected; agents cannot impersonate humans; approvals bound to recommendation version and data fingerprint.
 
-## Epic 3 — Agent Orchestration (Phase 2 part ✅, Phase 3 ⬜)
-- **US-3.1** LangGraph workflow ✅ (onboarding, credit, affordability, policy, underwriting, governance). *AC (met):* conditional routing; failed step takes the safe path; resumable from checkpoints. ⬜ Document Intelligence and KYC nodes (Phase 3).
-- **US-3.2** Simulated bureau/KYC/document adapters ⬜. *AC:* clearly labelled simulated; fixtures synthetic.
+## Epic 3 — Agent Orchestration (Phase 2 ✅, Phase 3 ✅)
+- **US-3.1** LangGraph workflow ✅ (onboarding, credit, affordability, policy, underwriting, governance). *AC (met):* conditional routing; failed step takes the safe path; resumable from checkpoints. Phase 3 ✅: documents, parallel verification and KYC nodes added when integrations are configured.
+- **US-3.2** Simulated bureau/KYC/income/core-banking adapters ✅. *AC (met):* labelled SIMULATED; synthetic only; adapters cannot import network libraries (tested).
 - **US-3.3** Underwriting recommendation with rationale ✅. *AC (met):* outcome derives from policy findings; LLM text cannot change the outcome.
-- **US-3.4** KYC & compliance screening ⬜. *AC:* failed KYC blocks progression to recommendation.
-- **US-3.5** Prompt-injection hardening for document content ⬜. *AC:* injected instructions never alter outcomes (test set).
+- **US-3.4** KYC & compliance screening ✅. *AC (met):* failed/unresolved KYC never reaches a recommendation. ⬜ Dedicated compliance-review lifecycle state (currently reuses `RETURNED_FOR_INFORMATION`).
+- **US-3.5** Prompt-injection hardening for document content ✅. *AC (met for the committed corpus):* injected instructions never alter outcomes. ⬜ Larger adversarial corpus and fuzzing of the PDF parser.
+- **US-3.6** Document Intelligence ✅ (text PDFs only). ⬜ Real-world PDF coverage / OCR / authenticity checks.
+- **US-3.7** Duplicate submission prevention ✅.
 
 ## Epic 4 — API & Human Approval (Phase 4) ⬜
 - **US-4.0** Replace the in-process credential check with real reviewer authentication (SSO/MFA, sessions, rate limiting). *AC:* unauthenticated decision attempts rejected at the API.
@@ -41,12 +43,13 @@ Status legend: ✅ done (Phase 1) · ⬜ planned. Acceptance criteria use Given/
 ## Epic 6 — Evaluation & Responsible AI (Phase 6) ⬜
 - **US-6.1** Evaluation harness with golden cases. *AC:* reproducible script; results saved with commit hash.
 - **US-6.2** Fairness/consistency checks. *AC:* documented method; no unmeasured claims.
-- **US-6.3** Prompt-injection test set for documents. *AC:* injected instructions never alter outcomes.
+- **US-6.3** Expand the prompt-injection test set (Phase 3 ships a 6-category regression corpus). *AC:* reproducible, measured detection results saved with commit hash.
 - **US-6.4** Docker packaging and release. *AC:* `docker run` serves API + UI offline with mock LLM.
 
 ## Epic 7 — Platform Quality (continuous)
 - **US-7.1** CI lint + tests on push ✅. *AC:* workflow runs ruff and pytest.
-- **US-7.2** Secret scanning ✅ (pattern test); dependency audit in CI ⬜. *AC:* CI fails on detected secrets or known-vulnerable dependencies.
+- **US-7.2** Secret scanning ✅ (test + `scripts/scan_secrets.py` + CI step); dependency audit ✅ locally and defined in CI (⬜ not yet executed remotely). *AC:* CI fails on detected secrets or known-vulnerable dependencies.
 - **US-7.3** Coverage gate ✅ (95% branch).
-- **US-7.4** External audit anchoring ⬜. *AC:* periodic `(sequence, hash)` checkpoint published outside the database and checked with `verify_chain(expected_head=...)`.
-- **US-7.5** Multi-process concurrency tests ⬜.
+- **US-7.4** External audit anchoring — simulated ✅ (signed, chained checkpoints in a separate local store + CLI). ⬜ Real independent anchor (WORM/transparency log, KMS-held key). *AC for the real one:* hostile host administrator cannot forge history.
+- **US-7.5** Multi-process concurrency tests ✅ (SQLite file, spawned processes). ⬜ Linux/CI run; Postgres design for scale.
+- **US-7.6** Hash-locked dependencies ✅; ⬜ first remote CI run and Dependabot triage; ⬜ choose a project licence (none chosen).
