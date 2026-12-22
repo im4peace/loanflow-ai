@@ -94,7 +94,7 @@ def generate_case(
         requested_amount=_money(rng, lo, max(lo, hi), 1000),
         tenor_months=rng.randint(product.min_tenor_months, product.max_tenor_months),
         purpose=rng.choice(list(LoanPurpose)),
-        status=ApplicationStatus.SUBMITTED,
+        status=ApplicationStatus.DRAFT,
         submitted_at=as_of,
     )
     credit = CreditReport(

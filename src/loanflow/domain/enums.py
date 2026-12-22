@@ -22,14 +22,19 @@ class RateMethod(StrEnum):
 
 
 class ApplicationStatus(StrEnum):
+    """Lifecycle states. Transitions are defined in ``domain.lifecycle``."""
+
+    DRAFT = "draft"
     SUBMITTED = "submitted"
-    IN_REVIEW = "in_review"
-    PENDING_HUMAN_DECISION = "pending_human_decision"
-    APPROVED = "approved"
-    DECLINED = "declined"
-    BOOKED = "booked"  # simulated booking, only after human approval
-    DISBURSED = "disbursed"  # simulated disbursement
-    WITHDRAWN = "withdrawn"
+    VALIDATING = "validating"
+    ASSESSMENT_IN_PROGRESS = "assessment_in_progress"
+    POLICY_INELIGIBLE = "policy_ineligible"
+    PENDING_UNDERWRITING = "pending_underwriting"
+    PENDING_HUMAN_REVIEW = "pending_human_review"
+    APPROVED = "approved"  # human-authorised only; no booking in Phase 2
+    REJECTED = "rejected"
+    RETURNED_FOR_INFORMATION = "returned_for_information"
+    FAILED = "failed"
 
 
 class AgentName(StrEnum):
@@ -48,6 +53,7 @@ class ExecutionStatus(StrEnum):
     RUNNING = "running"
     SUCCEEDED = "succeeded"
     FAILED = "failed"
+    TIMED_OUT = "timed_out"
 
 
 class RecommendationOutcome(StrEnum):
@@ -78,8 +84,11 @@ class AuditEventType(StrEnum):
     POLICY_EVALUATED = "policy_evaluated"
     RECOMMENDATION_ISSUED = "recommendation_issued"
     HUMAN_DECISION_RECORDED = "human_decision_recorded"
-    LOAN_BOOKED = "loan_booked"
-    LOAN_DISBURSED = "loan_disbursed"
+    STATE_TRANSITION = "state_transition"
+    MATERIAL_CHANGE = "material_change"
+    WORKFLOW_CHECKPOINT = "workflow_checkpoint"
+    GOVERNANCE_CHECK = "governance_check"
+    ACCESS_DENIED = "access_denied"
 
 
 class PolicySeverity(StrEnum):

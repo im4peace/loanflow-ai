@@ -76,7 +76,7 @@ class LoanApplication(DomainModel):
     requested_amount: PositiveMoney
     tenor_months: int = Field(ge=1, le=600)
     purpose: LoanPurpose
-    status: ApplicationStatus = ApplicationStatus.SUBMITTED
+    status: ApplicationStatus = ApplicationStatus.DRAFT
     submitted_at: datetime
 
     _aware = field_validator("submitted_at")(_require_aware)
@@ -113,6 +113,14 @@ class AgentExecution(DomainModel):
     input_summary: str = ""
     output_summary: str = ""
     error: str | None = None
+    correlation_id: str = ""
+    retry_count: int = Field(default=0, ge=0)
+    model_id: str | None = None
+    prompt_tokens: int = Field(default=0, ge=0)
+    completion_tokens: int = Field(default=0, ge=0)
+    duration_ms: int | None = Field(default=None, ge=0)
+    evidence_refs: list[str] = Field(default_factory=list)
+    idempotency_key: str = ""
 
     _aware_start = field_validator("started_at")(_require_aware)
 
@@ -139,6 +147,9 @@ class UnderwritingRecommendation(DomainModel):
     rationale: list[str] = Field(min_length=1)
     policy_version: str
     issued_by: AgentName = AgentName.UNDERWRITING
+    version: int = Field(default=1, ge=1)
+    application_fingerprint: str = ""  # material-data hash this advice was based on
+    evidence_refs: list[str] = Field(default_factory=list)
     requires_human_decision: Literal[True] = True
     created_at: datetime
 
@@ -154,6 +165,8 @@ class ApprovalDecision(DomainModel):
     outcome: DecisionOutcome
     decided_by: str = Field(min_length=1, max_length=120)
     decided_by_type: Literal[ActorType.HUMAN] = ActorType.HUMAN
+    recommendation_version: int = Field(default=1, ge=1)
+    application_fingerprint: str = ""  # what the reviewer actually reviewed
     reason: str = Field(min_length=1, max_length=1000)
     decided_at: datetime
 
@@ -175,6 +188,7 @@ class AuditEvent(DomainModel):
 
     event_id: UUID
     application_id: UUID | None
+    sequence: int = Field(default=0, ge=0)  # position in the global chain (0 = unsealed)
     timestamp: datetime
     event_type: AuditEventType
     actor_type: ActorType
