@@ -18,6 +18,12 @@ Not implemented: production SSO, multi-user scale-out, **live** banking integrat
 **Everything is SIMULATED and synthetic. No case can be approved except by an authenticated human with an approver role; administrators
 cannot decide; the system never books or disburses anything.** Measured results: `docs/PHASE_04_REPORT.md`.
 
+## Phase 5.1 — remediation (read this first)
+Phase 5 measured failures; Phase 5.1 fixed the known defects and measured again on a **new** frozen dataset (2.0.0). The fresh held-out
+**still fails 3 gates** (routing 79/85, reason 45/51, injection detection 15/21) with mock results only, and no language model has been
+evaluated unless an `ollama` run appears in the Evaluation Center. **Not approved for public release.** See `docs/PHASE_05_1_REMEDIATION.md`
+and `docs/EVALUATION_COMPARISON.md`. The Phase 5 section below is the preserved original baseline (dataset 1.0.0, original code).
+
 ## Phase 5 — AI evaluation and governance (measured, mock only)
 A versioned synthetic golden dataset (120 cases: 60 dev + 60 held-out, 12 categories), scored metrics with thresholds and sample sizes,
 adversarial probes, paired consistency checks, an evaluation-run registry with human-reviewed exceptions and a model-change approval

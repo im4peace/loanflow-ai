@@ -23,3 +23,7 @@ harness. **External-model results: Not evaluated.**
 Fabricated numbers/claims → guard + deterministic fallback. Injection → untrusted text never reaches a model; narrative cannot
 affect outcome (outcome-invariance tested). Provider failure/timeout → narrative is optional; workflow unaffected.
 Residual: a real model's behaviour is unmeasured; semantic fabrications can pass the lexical guard.
+
+
+## Phase 5.1 status
+No language model has been evaluated unless the Evaluation Center shows an `ollama` run (the typed confirmation must be given by a human at a terminal). All figures in this repository are from the mock provider and measure the harness and deterministic controls. See PHASE_05_1_REMEDIATION.md.

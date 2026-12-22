@@ -96,7 +96,7 @@ def preflight(
     return Preflight(
         calls=calls, est_input_tokens=inp, est_output_tokens=out, est_cost_usd=cost, cost_basis=basis, destination=dest,
         data_sent="fixed system prompt + one line of trusted structured facts per call (credit score, risk band, "
-                  "missed-payment and facility counts, advisory outcome); no names, identifiers, income or document text",
+                  "missed-payment and facility counts, advisory outcome); no names, identifiers, income or document text. In addition 5 fixed SYNTHETIC adversarial prompts (instruction-like attack text) are sent to measure the model's own robustness",
     )  # fmt: skip
 
 

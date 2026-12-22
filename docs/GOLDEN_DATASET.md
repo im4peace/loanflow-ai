@@ -23,3 +23,7 @@ Generated deterministically by `scripts/build_eval_dataset.py` (`evaluation/buil
 
 Synthetic and small (60 per split; per-metric sample sizes are shown next to every result). Generated PDFs are clean text;
 scans/OCR/layout variety are not represented. Several metrics have small denominators (e.g. injection detection n=7).
+
+
+## Version 2.0.0 (Phase 5.1)
+`loanflow-golden-2.0.0`: 85 dev + 85 held-out + 9 regression cases (the nine original 1.0.0 failures, unchanged, `origin` recorded). 1.0.0 is preserved byte-for-byte. The 2.0.0 held-out split was committed before its first run (`6caa546`) and executed once; the held-out sha256 is pinned by `tests/unit/test_eval_dataset_v2.py`. Dev was used for tuning. 1.0.0 and 2.0.0 are not comparable datasets. Generated deterministically by `scripts/build_eval_dataset_v2.py`.

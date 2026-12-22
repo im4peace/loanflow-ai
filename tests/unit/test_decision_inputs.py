@@ -53,6 +53,9 @@ def test_container_config_is_local_only_non_root_and_secret_free():
     assert "LOANFLOW_LLM_PROVIDER: mock" in compose
     assert not re.search(r"(password|secret|api_key|token)\s*[:=]\s*\S", compose, re.I)
     docker = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert re.search(r"^FROM python:3\.12-slim@sha256:[0-9a-f]{64}$", docker, re.M), (
+        "base image must be pinned by digest"
+    )
     assert "--require-hashes -r requirements-app.lock" in docker
     assert re.search(r"^USER\s+10001\s*$", docker, re.M)
     assert (

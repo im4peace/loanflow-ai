@@ -18,7 +18,7 @@ from loanflow.evaluation.datasets import DATASET_DIR, load_dataset
 from loanflow.evaluation.engine import evaluate, write_export
 from loanflow.evaluation.governance import GovernanceService
 from loanflow.evaluation.governance_config import load_governance
-from loanflow.evaluation.providers import ProviderSpec, build_eval_provider
+from loanflow.evaluation.providers import ApprovalRefusedError, ProviderSpec, build_eval_provider
 from loanflow.persistence.container import Repositories
 from loanflow.persistence.db import Database
 from loanflow.persistence.eval_store import EvalStore
@@ -52,7 +52,11 @@ def main(argv: list[str] | None = None) -> int:
     calls = (
         2 * sum(1 for c in cases if c.model_behavior == "faithful") + 5
     )  # credit + underwriting narrative per case, plus 5 adversarial probes
-    provider, pf = build_eval_provider(spec, cfg, calls=calls, max_cost_usd=a.max_cost_usd)
+    try:
+        provider, pf = build_eval_provider(spec, cfg, calls=calls, max_cost_usd=a.max_cost_usd)
+    except ApprovalRefusedError as exc:
+        print(f"\nNOT RUN: {exc}. Nothing was sent to any model.", file=sys.stderr)
+        return 3
     print(
         f"dataset {ds.manifest.dataset_id} {ds.manifest.version} split={a.split} cases={len(cases)} digest={ds.digest[:12]}"
     )
