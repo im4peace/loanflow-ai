@@ -296,7 +296,10 @@ def metrics(
         n = st.get("succeeded", 0) + st.get("failed", 0)
         integ.append({"key": key, "label": _ADAPTER_LABEL[key], "breaker": ad.breaker.state, "calls": n,
                       "availability_pct": round(100 * st.get("succeeded", 0) / n, 1) if n else None})  # fmt: skip
-    recent, _ = state.reporting.list_audit(Page(1, 8)) if can(ctx, "audit:read") else ([], 0)
+    recent, _ = state.reporting.list_audit(Page(1, 40)) if can(ctx, "audit:read") else ([], 0)
+    recent = [
+        e for e in recent if not e.event_type.value.startswith(("login", "logout", "session"))
+    ][:8]  # business activity only; authentication events live on the audit page
     _ = ach
     return {
         "kpis": kpis, "status_distribution": counts, "funnel": funnel,

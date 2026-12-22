@@ -108,7 +108,7 @@ SCENARIOS: tuple[DemoScenario, ...] = (
         "duplicate",
         9,
         "Duplicate loan application submission",
-        "The same request is submitted twice; the second returns the original application.",
+        "The same request is submitted twice; the duplicate is refused, the original returned.",
         "submitted",
         "duplicate_rejected",
         duplicate_submission=True,
