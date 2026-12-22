@@ -17,11 +17,23 @@ Multi-agent AI loan origination demo (UAE, AED, Asia/Dubai). **Simulated banking
 9. Tests must run offline with the mock LLM provider. No paid API calls in CI.
 10. Never state accuracy/performance numbers that were not measured by a committed, reproducible run.
 
+## Phase 2 constraints (additional)
+11. Binding outcomes (APPROVED/REJECTED/RETURNED from review) are applied only by `workflow/approval.py` via
+    `LifecycleService.apply_decision`; `LifecycleService.transition` must keep refusing decision transitions.
+12. A human identity is a `Principal` issued by `IdentityService.authenticate`. Never accept a reviewer name/id string from a caller.
+13. Agents are pure: no repository, sqlite or workflow imports outside `agents/runner.py`. The runner owns idempotency, retries, timeouts.
+14. LLM output is validated with Pydantic and is narrative only. It must never influence outcome, state or numbers.
+15. Never send names, real-person identifiers, income or document text to a model. Wrap untrusted text with `llm.safety.wrap_untrusted`.
+16. Audit details contain ids, statuses and counts only. Audit rows are append-only; do not add update/delete paths.
+17. Changing the lifecycle: edit `domain/lifecycle.py`, update `docs/WORKFLOW_STATE_MACHINE.md`, keep `test_lifecycle.py` exhaustive.
+18. Do not describe the audit log as tamper-proof. Do not add booking/disbursement before Phase 4.
+
 ## Quality gates (all must pass before commit)
 ```
 ruff check .
 ruff format --check .
-pytest -q
+pytest -q --cov=loanflow   # fails under 95% branch coverage
+python scripts/run_demo.py  # offline end-to-end smoke run
 ```
 - New behaviour needs tests first (TDD), including boundaries and invalid inputs.
 - No new dependency without a stated need in the PR/commit message.
@@ -32,5 +44,6 @@ pytest -q
 - Never rewrite history or alter dates. Never push without explicit user approval.
 
 ## Layout
-`src/loanflow/{domain,finance,policy,synthetic}` pure core · `agents,llm,api,ui,persistence` later phases ·
+`src/loanflow/{domain,finance,policy,synthetic}` pure core · `llm` providers · `persistence` SQLite ·
+`workflow` identity/lifecycle/approval · `agents` (+`runner.py`) · `orchestration` LangGraph · `api,ui` later phases ·
 `config/` illustrative policy and products · `docs/` PRD, architecture, backlog, governance.

@@ -1,123 +1,113 @@
 # Architecture — LoanFlow AI
 
+Status after Phase 2: the deterministic core, LLM abstraction, SQLite persistence, trusted approval boundary, agent framework,
+five agents, LangGraph workflow and hash-chained audit are **implemented**. API, UI, document intelligence, KYC, loan booking
+and Docker are **not** (Phases 3-6). Related: [WORKFLOW_STATE_MACHINE](WORKFLOW_STATE_MACHINE.md), [AGENT_DESIGN](AGENT_DESIGN.md),
+[AUDIT_AND_TRACEABILITY](AUDIT_AND_TRACEABILITY.md), [AI_GOVERNANCE](AI_GOVERNANCE.md).
+
 ## 1. Principles
 Deterministic core, advisory agents, human authority, full traceability, offline reproducibility.
-The core (`domain`, `finance`, `policy`, `synthetic`) has no knowledge of LLMs, HTTP or databases.
+The core (`domain`, `finance`, `policy`, `synthetic`) has no knowledge of LLMs, HTTP, workflow or databases.
 
 ## 2. Context
 ```mermaid
 flowchart LR
-    Officer[Loan Officer] --> UI[Streamlit UI]
-    UI --> API[FastAPI]
-    API --> ORCH[LangGraph Orchestrator]
-    ORCH --> AG[Specialist Agents]
-    AG --> CORE[Deterministic Core<br/>finance + policy]
-    AG --> LLM[LLM Provider<br/>mock by default]
-    AG --> SIM[Simulated Bureau / KYC / Core Banking]
-    ORCH --> DB[(SQLite<br/>state + audit log)]
+    Officer[Loan Officer] -. Phase 4/5 .-> UI[API and UI - not built]
+    UI -.-> SVC
+    subgraph Implemented
+      SVC[Services: Case / Lifecycle / Approval]
+      ORCH[LangGraph WorkflowEngine]
+      AG[Agents + AgentRunner]
+      CORE[Deterministic core: finance + policy]
+      LLM[LLM abstraction - mock default]
+      DB[(SQLite: state, checkpoints, audit chain)]
+    end
+    SVC --> DB
+    ORCH --> AG
+    ORCH --> CORE
+    ORCH --> SVC
+    AG --> CORE
+    AG --> LLM
+    LLM -. explicit opt-in only .-> EXT[External LLM endpoint]
     classDef sim stroke-dasharray: 5 5;
-    class SIM sim;
+    class EXT sim;
 ```
-Dashed = simulated external system. Layers marked later than Phase 1 are not yet implemented.
+Not built yet: bureau, KYC, document and core-banking adapters (Phase 3+). Nothing in Phase 2 contacts a real banking system.
 
-## 3. Layering and dependency rule
+## 3. Layering and dependency rule (enforced by `tests/unit/test_architecture.py`)
 ```mermaid
 flowchart TB
-    UI --> API --> ORCH[agents / orchestration] --> CORE[domain · finance · policy]
-    ORCH --> LLM[llm providers]
-    ORCH --> PERSIST[persistence]
-    PERSIST --> CORE
-    LLM -.must not import.-> CORE
-    CORE -.imports nothing above.-> ORCH
+    ORCH[orchestration] --> AGR[agents/runner]
+    ORCH --> WF[workflow]
+    AGR --> AG[agents - pure]
+    AGR --> PER[persistence]
+    WF --> PER
+    AG --> LLM[llm]
+    AG --> CORE[domain, finance, policy]
+    PER --> CORE
+    WF --> CORE
+    LLM -.imports no app layer.-> X1[ ]
+    CORE -.imports nothing above.-> X2[ ]
 ```
-Dependencies point toward the core. `tests/unit/test_architecture.py` fails the build if the core imports
-an outer layer or a banned library.
+Enforced rules: core imports no outer layer or banned library; `llm` imports no application layer or domain; `persistence` imports no agent,
+workflow, llm, finance or policy code; agent modules except `runner.py` import neither persistence nor workflow nor sqlite3; only `workflow/approval.py` calls `apply_decision`.
 
-## 4. Agents
-| Agent | Responsibility | Uses LLM? | Binding? |
-|---|---|---|---|
-| Loan Orchestrator | Routes the case, enforces step order and the human gate | No (graph logic) | No |
-| Customer Onboarding | Collects/validates applicant data | Optional (dialogue) | No |
-| Document Intelligence | Extracts fields from documents | Yes (mock offline) | No |
-| KYC & Compliance | Screens against simulated KYC/sanctions data | No | No |
-| Credit Assessment | Reads simulated bureau report | No | No |
-| Income & Affordability | Verifies income, runs deterministic DBR | No | No |
-| Underwriting | Combines policy findings into a **recommendation** and rationale | Narrative only | **No** |
-| Loan Booking | Simulated booking/disbursement, only after human approval | No | Gated |
-| Audit & Governance | Writes audit events, checks invariants | No | No |
+## 4. Components
+| Package | Responsibility |
+|---|---|
+| `domain` | models, enums, **lifecycle table**, material fingerprint |
+| `finance`, `policy` | deterministic Decimal calculations and rule evaluation (Phase 1, unchanged) |
+| `llm` | `LLMProvider`, mock, external adapter, `StructuredLLMClient` (Pydantic-validated, retried), factory, untrusted-text/secret helpers |
+| `persistence` | `Database` (nested transactions), migrations, repository ports, SQLite repositories, audit chain verification |
+| `workflow` | `IdentityService` (trusted principals), `LifecycleService`, `ApprovalService`, `CaseService`, checkpoint store |
+| `agents` | `BaseAgent` contract, `AgentRunner`, five agents, typed schemas |
+| `orchestration` | `Services` composition root, `WorkflowEngine` (LangGraph) |
 
-## 5. Application lifecycle
-```mermaid
-stateDiagram-v2
-    [*] --> SUBMITTED
-    SUBMITTED --> IN_REVIEW: orchestrator starts
-    IN_REVIEW --> PENDING_HUMAN_DECISION: recommendation issued
-    PENDING_HUMAN_DECISION --> APPROVED: human approves
-    PENDING_HUMAN_DECISION --> DECLINED: human declines
-    PENDING_HUMAN_DECISION --> IN_REVIEW: returned for info
-    APPROVED --> BOOKED: simulated booking
-    BOOKED --> DISBURSED: simulated disbursement
-    SUBMITTED --> WITHDRAWN
-    DECLINED --> [*]
-    DISBURSED --> [*]
-```
-No transition leads from a recommendation straight to APPROVED/BOOKED.
+## 5. Application lifecycle and workflow
+See [WORKFLOW_STATE_MACHINE](WORKFLOW_STATE_MACHINE.md) for the 11-state machine, full transition/authorization table and the generated
+routing graph. In summary, the graph runs `onboarding, credit, affordability, policy, underwriting, human_review_queue, governance`, with
+branches to `manual_action` (missing information), `ineligible_end` (hard policy failure) and `safe_failure` (any agent or step failure).
+**The furthest the system can move a case on its own is `PENDING_HUMAN_REVIEW`.**
 
-## 6. Decision flow
+## 6. Human approval boundary
 ```mermaid
 sequenceDiagram
-    participant O as Orchestrator
-    participant A as Agents
-    participant P as Policy Engine
-    participant H as Human Officer
-    participant B as Booking (simulated)
-    participant L as Audit Log
-    O->>A: run onboarding, documents, KYC, credit, income
-    A->>L: AgentExecution + AuditEvent each
-    O->>P: evaluate_policy(...)
-    P-->>O: findings (deterministic)
-    O->>A: underwriting agent drafts recommendation
-    A->>L: RecommendationIssued
-    O->>H: pending decision
-    H->>L: ApprovalDecision (named human, reason)
-    alt approved
-        H->>B: authorise
-        B->>L: LoanBooked / LoanDisbursed (simulated)
-    end
+    participant H as Human reviewer
+    participant I as IdentityService
+    participant A as ApprovalService
+    participant L as LifecycleService
+    participant D as SQLite
+    H->>I: authenticate(id, credential)
+    I-->>H: Principal (HMAC token, role)
+    H->>A: decide(principal, app, rec id, rec version, fingerprint, outcome, reason)
+    A->>I: require_human(role in decider roles)
+    A->>D: state == PENDING_HUMAN_REVIEW? latest recommendation? fingerprint still current? policy passed?
+    A->>D: BEGIN: insert decision (unique per recommendation)
+    A->>L: apply_decision (decision transition)
+    L->>D: compare-and-set status + audit event
+    A->>D: audit HUMAN_DECISION_RECORDED, COMMIT
 ```
+The reviewer name stored in the decision comes from the **verified principal**, never from a caller-supplied string. The decision binds the
+recommendation id **and version** and the **material-data fingerprint**, so a changed application, superseded recommendation, or different
+reviewed data is rejected as stale.
 
-## 7. Domain model
-```mermaid
-classDiagram
-    Applicant "1" --> "*" LoanApplication
-    LoanApplication --> LoanProduct
-    Applicant "1" --> "1" CreditReport
-    Applicant "1" --> "1" IncomeAssessment
-    LoanApplication "1" --> "*" AgentExecution
-    LoanApplication "1" --> "*" UnderwritingRecommendation
-    UnderwritingRecommendation "1" --> "0..1" ApprovalDecision
-    LoanApplication "1" --> "*" AuditEvent
-    class UnderwritingRecommendation{ requires_human_decision = true }
-    class ApprovalDecision{ decided_by_type = human }
-    class AuditEvent{ prev_hash, event_hash }
-```
-
-## 8. Key decisions
+## 7. Key decisions
 | # | Decision | Rationale |
 |---|---|---|
-| ADR-1 | Pydantic v2 frozen models, `extra=forbid` | Typed, immutable, strict at boundaries |
-| ADR-2 | `Decimal` + ROUND_HALF_UP; reject float/bool/NaN | Exact, auditable money; no silent coercion |
-| ADR-3 | Schedule is the source of truth; last instalment absorbs rounding; total = sum(schedule) | Closing balance exactly 0 and internal consistency |
-| ADR-4 | Support reducing-balance and flat rate | Both common in UAE retail quotes |
-| ADR-5 | Policy/products in TOML with string decimals | Configurable without code change; avoids float parsing |
-| ADR-6 | Policy rules emit findings with HARD vs REFER severity | Separates "ineligible" from "needs human"; never "approved" |
-| ADR-7 | Policy evaluation returns no approval concept | Binding decision is a human `ApprovalDecision` only |
-| ADR-8 | Hash-chained audit events | Tamper-evident (not tamper-proof) trail |
-| ADR-9 | Synthetic IDs `SYN-nnnnnn`, fictional names, seeded generator | No real PII; reproducible fixtures |
-| ADR-10 | `tzdata` dependency | `Asia/Dubai` zone data on Windows |
-| ADR-11 | Only pydantic and tzdata at runtime in Phase 1 | Add FastAPI/LangGraph/Streamlit when used |
-| ADR-12 | Age at maturity uses calendar months with day clamping | Deterministic, boundary-tested |
+| ADR-1..12 | (Phase 1) Pydantic frozen models; Decimal money; schedule as source of truth; reducing and flat; TOML policy; HARD vs REFER findings; policy returns no approval; hash-chained audit events; synthetic ids; tzdata; minimal runtime deps; calendar-month age maths | see Phase 1 |
+| ADR-13 | Replace `ApplicationStatus` with the 11 Phase 2 states (removed BOOKED/DISBURSED/WITHDRAWN/IN_REVIEW/PENDING_HUMAN_DECISION) | Required lifecycle; booking is out of scope. A deliberate breaking change; Phase 1 tests were unaffected |
+| ADR-14 | Transition table is pure domain data; services enforce it | Exhaustively testable without a database |
+| ADR-15 | Principals: HMAC-verified human identity from `IdentityService`; agents/system get unverified principals that can never satisfy `require_human` | Agents cannot impersonate humans by passing names |
+| ADR-16 | Decision transitions only via `ApprovalService`; `LifecycleService.transition` refuses them | One reviewed code path for binding outcomes |
+| ADR-17 | Approval binds recommendation version + material fingerprint; amendments reopen validation | Stale approvals are rejected |
+| ADR-18 | Agents are pure; `AgentRunner` owns persistence, retries, timeout, idempotency | Safe to abandon a timed-out thread; one place for guarantees |
+| ADR-19 | LLM output is narrative only; outcome is a deterministic function | LLM cannot affect credit outcome |
+| ADR-20 | SQLite with JSON payload columns plus indexed key columns; hand-written repositories, no ORM | Few dependencies; parameterised SQL; simple migrations |
+| ADR-21 | Own checkpoint table instead of `langgraph-checkpoint-sqlite` | One database, transactional with business data, no extra dependency; trade-off: not LangGraph's native resume |
+| ADR-22 | Global audit chain with segment verification | Simple, verifiable; serialises writers (acceptable for demo) |
+| ADR-23 | LangSmith tracing forced off by default | Prevent accidental data egress via a transitive dependency |
+| ADR-24 | Optimistic concurrency via `version` columns (applications, workflow state) | Detect lost updates without long locks |
 
-## 9. Simulated vs real
-Bureau, KYC, core banking and document sources are **simulated adapters** behind interfaces and are
-labelled as such in data (`SIMULATED_BUREAU`) and UI. No network calls to real institutions.
+## 8. Simulated vs real
+All bureau, income and identity data is synthetic and labelled `SIMULATED_BUREAU`/`SYN-`. The only potentially external call is the LLM
+adapter, disabled unless explicitly configured. Phase 2 sends only structured, non-identifying facts to a model.

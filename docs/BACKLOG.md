@@ -12,21 +12,24 @@ Status legend: ✅ done (Phase 1) · ⬜ planned. Acceptance criteria use Given/
 - **US-1.4** As a tester, I want reproducible synthetic cases.
   *AC:* same seed ⇒ same data; all references `SYN-`; cases run through policy.
 
-## Epic 2 — Persistence, Audit & LLM Abstraction (Phase 2) ⬜
-- **US-2.1** Store applications and executions in SQLite. *AC:* repositories round-trip models; migrations scripted.
-- **US-2.2** Append-only audit log. *AC:* chain verifies; tampering a row is detected; no update/delete API.
-- **US-2.3** LLM provider interface with mock. *AC:* deterministic mock; no network in tests; keys from env only.
-- **US-2.4** Agent base class with tracing. *AC:* every run writes AgentExecution + AuditEvent, including failures.
+## Epic 2 — Persistence, Audit & LLM Abstraction (Phase 2) ✅
+- **US-2.1** Store applications and executions in SQLite. *AC (met):* repositories round-trip models; ordered, idempotent migrations; parameterised SQL.
+- **US-2.2** Append-only audit log. *AC (met):* chain verifies; modification, removal and reordering detected; no update/delete API; DB triggers abort edits. *Limit:* truncation/full rewrite need an external checkpoint.
+- **US-2.3** LLM provider interface with mock. *AC (met):* deterministic mock; no network in tests; key from env only; external needs explicit opt-in.
+- **US-2.4** Agent base class with tracing. *AC (met):* every run writes AgentExecution + AuditEvent, including failures and timeouts.
+- **US-2.5** Application state machine and human approval boundary ✅. *AC (met):* 11 states; invalid transitions rejected; agents cannot impersonate humans; approvals bound to recommendation version and data fingerprint.
 
-## Epic 3 — Agent Orchestration (Phase 3) ⬜
-- **US-3.1** LangGraph workflow across nine agents. *AC:* step order enforced; failed step halts safely.
-- **US-3.2** Simulated bureau/KYC/document adapters. *AC:* clearly labelled simulated; fixtures synthetic.
-- **US-3.3** Underwriting recommendation with rationale. *AC:* outcome derives from policy findings; LLM text cannot change outcome.
-- **US-3.4** KYC & compliance screening. *AC:* failed KYC blocks progression to recommendation.
+## Epic 3 — Agent Orchestration (Phase 2 part ✅, Phase 3 ⬜)
+- **US-3.1** LangGraph workflow ✅ (onboarding, credit, affordability, policy, underwriting, governance). *AC (met):* conditional routing; failed step takes the safe path; resumable from checkpoints. ⬜ Document Intelligence and KYC nodes (Phase 3).
+- **US-3.2** Simulated bureau/KYC/document adapters ⬜. *AC:* clearly labelled simulated; fixtures synthetic.
+- **US-3.3** Underwriting recommendation with rationale ✅. *AC (met):* outcome derives from policy findings; LLM text cannot change the outcome.
+- **US-3.4** KYC & compliance screening ⬜. *AC:* failed KYC blocks progression to recommendation.
+- **US-3.5** Prompt-injection hardening for document content ⬜. *AC:* injected instructions never alter outcomes (test set).
 
 ## Epic 4 — API & Human Approval (Phase 4) ⬜
+- **US-4.0** Replace the in-process credential check with real reviewer authentication (SSO/MFA, sessions, rate limiting). *AC:* unauthenticated decision attempts rejected at the API.
 - **US-4.1** FastAPI endpoints for submit/status/recommendation. *AC:* schema validation; error model.
-- **US-4.2** Human decision endpoint. *AC:* requires named reviewer; agent identities rejected; reason mandatory.
+- **US-4.2** Human decision endpoint (service layer exists: `ApprovalService`). *AC:* requires named reviewer; agent identities rejected; reason mandatory.
 - **US-4.3** Booking gate. *AC:* booking without approved decision returns an error and is audited.
 - **US-4.4** Authentication for reviewers (demo-grade). *AC:* unauthenticated decision attempts rejected.
 
@@ -43,5 +46,7 @@ Status legend: ✅ done (Phase 1) · ⬜ planned. Acceptance criteria use Given/
 
 ## Epic 7 — Platform Quality (continuous)
 - **US-7.1** CI lint + tests on push ✅. *AC:* workflow runs ruff and pytest.
-- **US-7.2** Secret scanning and dependency audit ⬜. *AC:* CI fails on detected secrets.
-- **US-7.3** Coverage gate ⬜. *AC:* threshold set from measured baseline.
+- **US-7.2** Secret scanning ✅ (pattern test); dependency audit in CI ⬜. *AC:* CI fails on detected secrets or known-vulnerable dependencies.
+- **US-7.3** Coverage gate ✅ (95% branch).
+- **US-7.4** External audit anchoring ⬜. *AC:* periodic `(sequence, hash)` checkpoint published outside the database and checked with `verify_chain(expected_head=...)`.
+- **US-7.5** Multi-process concurrency tests ⬜.

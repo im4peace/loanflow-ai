@@ -34,18 +34,24 @@ autonomous credit approval, any claim of real-world model accuracy.
 ## 6. Functional scope (by phase)
 | Phase | Scope |
 |---|---|
-| 1 | Domain models, calculations, policy engine, synthetic data, docs, CI (**this phase**) |
-| 2 | SQLite persistence, append-only audit log, mock LLM provider, agent base + execution tracing |
-| 3 | LangGraph orchestration with the nine agents; simulated bureau/KYC/core-banking adapters |
-| 4 | FastAPI service, human approval workflow, booking gate |
+| 1 | Domain models, calculations, policy engine, synthetic data, docs, CI — **done** |
+| 2 | LLM abstraction (mock default), SQLite persistence, 11-state lifecycle, trusted human approval boundary, agent framework, onboarding / credit / affordability / underwriting / governance agents, LangGraph workflow with checkpoints, hash-chained audit — **done** (see PHASE_02_REPORT.md) |
+| 3 | Document Intelligence and KYC/Compliance agents; simulated bureau/KYC/core-banking adapters; prompt-injection handling for documents |
+| 4 | FastAPI service, real reviewer authentication, simulated loan booking gated on human approval |
 | 5 | Streamlit UI (officer console, audit viewer) |
-| 6 | AI evaluation harness, responsible-AI reports, Docker, release hardening |
+| 6 | AI evaluation harness, fairness review, external audit anchoring, Docker, release hardening |
 
 ## 7. Business rules (illustrative, configurable)
 Debt burden ratio ≤ 50% (inclusive); minimum income, age, credit score; maximum age at maturity;
 missed-payment tiers (decline vs. refer); income-multiple referral. See `config/policy.default.toml`.
 Hard-rule failure means *ineligible under policy*; referral rules route to human review.
 Nothing here constitutes an approval.
+
+## 7a. Phase 2 behavioural requirements (implemented)
+- A case can never be approved, rejected or returned from review except by an authenticated human through the approval service.
+- A recommendation and its approval are bound to the exact data reviewed; changes make them stale.
+- Missing information routes to a manual-action state; agent failure routes to `FAILED`; both are audited.
+- Interrupted runs resume from persisted checkpoints without repeating completed work.
 
 ## 8. Non-functional requirements
 - Determinism: same input + policy version ⇒ same result.
@@ -54,8 +60,8 @@ Nothing here constitutes an approval.
 - Testability: ≥ boundary and invalid-input coverage on all calculations and rules.
 
 ## 9. Success criteria (measurable, no invented numbers)
-- All unit tests pass in CI on every push.
-- No code path books a loan without a human `ApprovalDecision` (tested from Phase 4).
+- All tests pass in CI on every push, with a branch-coverage gate of 95%.
+- No code path approves a case without a human `ApprovalDecision` (tested now); no code path books a loan at all until Phase 4.
 - Every application's lifecycle can be reconstructed from the audit log alone.
 - Evaluation results are published only from committed, reproducible runs.
 
