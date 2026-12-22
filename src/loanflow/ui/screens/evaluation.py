@@ -237,7 +237,7 @@ def _remediation(rem: dict) -> None:
     k = st.columns(3)
     k[0].markdown(theme.kpi("Register items", len(items), "slate"), unsafe_allow_html=True)
     k[1].markdown(
-        theme.kpi("Fixed (verified on stored regression runs)", len(fixed), "teal"),
+        theme.kpi("Fixed on known cases (see check columns)", len(fixed), "teal"),
         unsafe_allow_html=True,
     )
     k[2].markdown(

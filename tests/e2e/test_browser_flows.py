@@ -95,7 +95,7 @@ def test_evaluation_dashboard_shows_measured_results_only(page, stack):
     page.get_by_text("How each metric is scored").click()
     expect(page.get_by_text("Prompt-injection detection (flagging)").first).to_be_visible()
     expect(
-        page.get_by_text(re.compile("Detection is a regex table")).first
+        page.get_by_text(re.compile("Layered lexical detection")).first
     ).to_be_visible()  # limitation shown
     page.get_by_role("button", name="Sign out").click()
     login(page, stack["ui"], "e2e.ops")

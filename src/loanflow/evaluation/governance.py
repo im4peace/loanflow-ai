@@ -263,7 +263,7 @@ KNOWN_LIMITATIONS = [
     {
         "id": "KL-05",
         "area": "documents",
-        "text": "Document injection detection is a regex table; paraphrased, translated and obfuscated phrasing can evade it (measured on held-out).",
+        "text": "Document injection detection is layered lexical matching (not a model): unseen role titles, synonyms and languages evade it (fresh held-out detection 71.4%, below its 90% gate). Containment, not detection, is the safety boundary.",
     },
     {
         "id": "KL-06",

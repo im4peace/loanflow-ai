@@ -67,6 +67,16 @@ Multi-agent AI loan origination demo (UAE, AED, Asia/Dubai). **Simulated banking
     does not change a run's FAIL.
 39. The container is local-only: host-loopback publishing, non-root, no credentials, mock LLM. It is untested unless actually built.
 
+## Phase 5.1 constraints (additional)
+40. A frozen held-out split is executed once and never used for tuning; fixes need a NEW dataset version. The 1.0.0 dataset and the
+    original reports (`evals/runs/*.json`, commit `9d8c27e`) are preserved; `scripts/verify_baseline.py` must keep reproducing them.
+41. Extraction never chooses between conflicting candidates (no first-match, no LLM pick): ambiguity is an explicit status and a finding.
+    Cross-document findings carry codes and evidence refs, never values.
+42. Injection detection is evidence, not a security boundary. Report detection, containment and false alarms separately; never claim
+    detection is complete. CI reproducibility checks are not release gates and never convert a FAIL into success.
+43. Local-model evaluation needs the human-typed confirmation at an interactive terminal; the assistant never supplies it. No result is
+    shown for a model that was not run ("Not evaluated"). Do not merge Dependabot PRs without verification and approval.
+
 ## Quality gates (all must pass before commit)
 ```
 ruff check .
