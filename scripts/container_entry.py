@@ -25,8 +25,12 @@ def main() -> int:
     os.environ.setdefault("LOANFLOW_LOCAL_DIR", "/data")
     os.environ["LOANFLOW_API_URL"] = "http://127.0.0.1:8000/api/v1"
     os.environ.pop("LLM_API_KEY", None)  # the container never uses an external model
-    subprocess.run([py, str(ROOT / "scripts" / "setup_demo.py"), "--with-evaluation"], check=True, cwd=ROOT)
-    api = subprocess.Popen([py, "-m", "loanflow.api.server", "--host", "127.0.0.1", "--port", "8000"], cwd=ROOT)
+    subprocess.run(
+        [py, str(ROOT / "scripts" / "setup_demo.py"), "--with-evaluation"], check=True, cwd=ROOT
+    )
+    api = subprocess.Popen(
+        [py, "-m", "loanflow.api.server", "--host", "127.0.0.1", "--port", "8000"], cwd=ROOT
+    )
     for _ in range(120):
         try:
             urllib.request.urlopen(API_HEALTH, timeout=1).read()  # noqa: S310 - fixed loopback URL

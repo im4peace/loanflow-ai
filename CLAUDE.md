@@ -54,6 +54,19 @@ Multi-agent AI loan origination demo (UAE, AED, Asia/Dubai). **Simulated banking
 32. Credentials are generated at setup into git-ignored `data/local/`; never commit them. Dashboard numbers come from stored records only.
 33. Screenshots in `docs/screenshots/` must be captured from the running app. Never fabricate one.
 
+## Phase 5 constraints (additional)
+34. Evaluation never calls a non-mock provider without explicit environment enable, a human-typed confirmation at an interactive
+    terminal and (external) a cost cap. Never invent, estimate or extrapolate external-model results: show "Not evaluated".
+35. Held-out data is frozen before its first run; never tune the system or relabel cases after seeing held-out results. A new
+    dataset version is required for any change. Report failures; there is no flag that turns a failed gate into success.
+36. Mock results measure the harness and deterministic controls, not model quality. Keep pipeline, LLM, adversarial and fairness
+    metrics separate. Record whether a probe was stopped by a deterministic control or by a model.
+37. Protected characteristics never enter `policy/`, `finance/`, `agents/` or `workflow/` (`test_decision_inputs.py`). Fairness
+    tests are consistency checks, never a fairness or compliance claim.
+38. Administrators never approve exceptions or model changes; the decider differs from the raiser/requester. An accepted exception
+    does not change a run's FAIL.
+39. The container is local-only: host-loopback publishing, non-root, no credentials, mock LLM. It is untested unless actually built.
+
 ## Quality gates (all must pass before commit)
 ```
 ruff check .

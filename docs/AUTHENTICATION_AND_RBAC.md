@@ -29,6 +29,10 @@ deployment model is a single-host, single-process SQLite demo. It is not an ente
 | Publish audit checkpoint | | | | | ✔ |
 | Configure simulated integrations | ✔ | | | | ✔ |
 | Manage users | | | | | ✔ |
+| View evaluation results (`eval:read`) | | ✔ | ✔ | ✔ | ✔ |
+| Raise an exception for a failed gate (`eval:raise`) | | ✔ | ✔ | | ✔ |
+| Decide an exception (`eval:decide`), decide a model change (`model:decide`) | | | ✔ (not the raiser / requester) | | |
+| Request a model change (`model:request`) | | | | | ✔ |
 
 * **An administrator does not inherit underwriting authority.** There is no `decide:*` capability on the administrator,
   loan-operations or auditor roles (unit-tested), and `ApprovalService` independently refuses an `APPROVED` outcome from any

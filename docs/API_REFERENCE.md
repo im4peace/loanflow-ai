@@ -45,6 +45,12 @@ Every integration behind the API is **SIMULATED**; all data is synthetic.
 | | `POST /audit/checkpoint` | `audit:checkpoint` | signed local checkpoint (**simulated anchor**) |
 | | `GET /audit/export` | `audit:export` | CSV without `details` |
 | dashboard | `GET /dashboard/metrics` | view | KPIs, status distribution, funnel, measured durations, agent and integration health |
+| evaluation | `GET /evaluations` · `/evaluations/latest` · `/evaluations/{id}` | `eval:read` | stored runs only; no endpoint runs an evaluation |
+| | `GET /evaluations/{id}/export` | `eval:read` | exact report JSON; `X-Report-SHA256` header |
+| | `POST /evaluations/{id}/exceptions` | `eval:raise` | failed gates only; justification ≥20 chars; audited |
+| | `GET /evaluations/exceptions` · `POST /evaluations/exceptions/{id}/decision` | `eval:read` · `eval:decide` | decider ≠ raiser; never changes the run's FAIL |
+| governance | `GET /governance/registry` | `eval:read` | models, prompts (drift status), change requests, known limitations |
+| | `POST /governance/model-changes` · `POST /governance/model-changes/{id}/decision` | `model:request` · `model:decide` | decider ≠ requester; needs a held-out run + accepted exceptions |
 | demo | `GET /demo/scenarios` | session | the ten scenarios |
 | health | `GET /health` | open | mode flags (`simulated`, `llm_mode`, `demo_mode`) |
 

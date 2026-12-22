@@ -48,3 +48,9 @@ Measured values are in PHASE_02_REPORT.md. Coverage measures executed lines, not
 ## 5. Known gaps
 No concurrency/stress tests with multiple processes; no real-LLM tests; no mutation testing; Python 3.11 and 3.12 are only exercised in CI (not run locally);
 no performance benchmarks were run, so no performance claims are made.
+
+## Phase 5 additions
+* `tests/unit/test_eval_*.py`, `test_grounding_guard.py`, `test_decision_inputs.py`: evaluation engine, providers (gating), governance workflow, scorer, structural fairness and container checks.
+* `tests/api/test_evaluation_api.py`, `tests/ui/test_evaluation_ui.py`: RBAC and rendering of stored runs only.
+* `tests/e2e/`: Playwright against real API + Streamlit on loopback (`pip install -e .[e2e]`; CI sets `LOANFLOW_REQUIRE_E2E=1`).
+* Evaluation metrics are separate from test coverage; coverage is never reported as model accuracy.

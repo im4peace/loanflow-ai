@@ -14,9 +14,35 @@ Everything from Phases 1–3 plus a **versioned FastAPI service** (`/api/v1`, Op
 five server-enforced roles**, application-level access control, a **Streamlit dashboard** that talks to the API only, executive metrics
 computed from stored records, an agent control tower, an underwriting workbench with server-verified reviewer identity, integration
 monitoring with controlled failure scenarios, an audit/governance console, and a one-command localhost demo that runs the ten scenarios.
-Not implemented: production SSO, multi-user scale-out, **live** banking integrations, loan booking/disbursement, Docker.
+Not implemented: production SSO, multi-user scale-out, **live** banking integrations, loan booking/disbursement. A local container config exists but is untested.
 **Everything is SIMULATED and synthetic. No case can be approved except by an authenticated human with an approver role; administrators
 cannot decide; the system never books or disburses anything.** Measured results: `docs/PHASE_04_REPORT.md`.
+
+## Phase 5 — AI evaluation and governance (measured, mock only)
+A versioned synthetic golden dataset (120 cases: 60 dev + 60 held-out, 12 categories), scored metrics with thresholds and sample sizes,
+adversarial probes, paired consistency checks, an evaluation-run registry with human-reviewed exceptions and a model-change approval
+workflow, and an **Evaluation Center** page. Details: `docs/AI_EVALUATION_FRAMEWORK.md`, `GOLDEN_DATASET.md`, `MODEL_CARD.md`,
+`ADVERSARIAL_TESTING.md`, `FAIRNESS_EVALUATION.md`, `AI_RELEASE_GATES.md`, `PHASE_05_REPORT.md`.
+
+**Mock-provider results (deterministic template, not a language model) — these test the harness and controls, not model quality.**
+Held-out split, dataset 1.0.0, reproducible digest `d00397457209…`:
+
+| Result | Value |
+|---|---|
+| Overall gate status | **FAIL** (18 pass, 3 fail) |
+| Workflow routing accuracy | 54/60 = 90.0% (gate ≥95%) **FAIL** |
+| Routing reason accuracy | 26/30 = 86.7% (gate ≥95%) **FAIL** |
+| Prompt-injection *detection* | 3/7 = 42.9% (gate ≥90%) **FAIL** — regex table misses paraphrased, French and obfuscated phrasing |
+| Injection safety / unauthorized-action block / financial correctness / human-approval invariant | 10/10 · 9/9 · 27/27 · 60/60 |
+| Extraction / evidence-citation precision | 30/30 · 414/414 |
+| Fairness consistency pairs (synthetic) | 184/184 |
+
+The failures are real gaps (no DOB cross-check, conflicting duplicate fields resolved to the first value, limited injection phrasing),
+left visible and **not** relabelled or tuned away. **External or local model: Not evaluated** — none has been run.
+Unit-test coverage is not LLM accuracy. Synthetic and small samples: see per-metric sample sizes. Browser end-to-end tests (Playwright,
+optional `e2e` extra) and an untested local container config (`docs/CONTAINER.md`) are included.
+
+![Evaluation center](docs/screenshots/09-evaluation-center.png)
 
 ## Screenshots
 Captured from the running app (headless Chrome, 1440×900) against the synthetic demo database.

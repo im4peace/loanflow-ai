@@ -58,3 +58,12 @@ application host cannot export, plus an alert if checkpoints stop arriving. Trea
 * The circuit breaker and duplicate cache are per-process / per-database respectively.
 * No rate limiting, no input quota per user, no malware scanning of uploads.
 * Fairness/bias of illustrative policy and bureau bands is unreviewed.
+
+## Phase 5 additions
+| Threat | Control | Residual |
+|---|---|---|
+| Silent bypass of a failed AI gate | no override flag; exceptions need a different risk reviewer; run stays FAIL | demo policy, not enterprise change control |
+| Unapproved data sent to a model provider | env enable + key + cost cap + interactive typed confirmation; allow-listed prompt | a human can approve a run |
+| Fabricated or inflated results | results only from stored runs; digest reproducibility; "Not evaluated" | local DB can be edited by the host owner |
+| Injection via documents/fields | untrusted text never reaches a model; regex flagging | detection gaps measured (KL-05) |
+| Container exposure | host-loopback publish, non-root, read-only, no creds | untested build; Streamlit binds 0.0.0.0 inside |
