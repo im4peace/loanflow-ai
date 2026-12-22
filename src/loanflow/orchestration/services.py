@@ -5,10 +5,10 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from loanflow.agents.affordability import IncomeAffordabilityAgent
-from loanflow.agents.base import AgentRunner
 from loanflow.agents.credit import CreditAssessmentAgent
 from loanflow.agents.governance import GovernanceAgent
 from loanflow.agents.onboarding import OnboardingAgent
+from loanflow.agents.runner import AgentRunner
 from loanflow.agents.underwriting import UnderwritingAgent
 from loanflow.config import Settings
 from loanflow.domain.models import LoanProduct

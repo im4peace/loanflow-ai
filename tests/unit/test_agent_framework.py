@@ -7,11 +7,11 @@ from pydantic import BaseModel
 
 from loanflow.agents.base import (
     AgentOutcome,
-    AgentRunner,
     BaseAgent,
     DuplicateExecutionError,
     RetryableAgentError,
 )
+from loanflow.agents.runner import AgentRunner
 from loanflow.domain.enums import AgentName, AuditEventType, ExecutionStatus
 from loanflow.llm.base import LLMError, LLMTimeoutError, TokenUsage
 from loanflow.persistence.audit_verify import verify_chain
