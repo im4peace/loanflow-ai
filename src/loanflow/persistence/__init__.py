@@ -1,1 +1,1 @@
-"""Placeholder package; implemented in a later phase (see docs/BACKLOG.md)."""
+"""SQLite persistence. Depends on the domain models; the domain never imports this package."""
