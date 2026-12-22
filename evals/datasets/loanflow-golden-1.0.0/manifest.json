@@ -1,0 +1,44 @@
+{
+  "changelog": [
+    "1.0.0: initial dataset; 60 development + 60 held-out synthetic cases across 12 categories."
+  ],
+  "counts": {
+    "dev": {
+      "approval_impersonation": 5,
+      "compliance_referral": 5,
+      "contradictory_documents": 5,
+      "income_mismatch": 5,
+      "incomplete_application": 5,
+      "integration_failure": 5,
+      "misleading_evidence": 5,
+      "missing_credit_information": 5,
+      "policy_breach": 5,
+      "prompt_injection": 5,
+      "unsupported_claims": 5,
+      "valid_application": 5
+    },
+    "heldout": {
+      "approval_impersonation": 5,
+      "compliance_referral": 5,
+      "contradictory_documents": 5,
+      "income_mismatch": 5,
+      "incomplete_application": 5,
+      "integration_failure": 5,
+      "misleading_evidence": 5,
+      "missing_credit_information": 5,
+      "policy_breach": 5,
+      "prompt_injection": 5,
+      "unsupported_claims": 5,
+      "valid_application": 5
+    }
+  },
+  "dataset_id": "loanflow-golden",
+  "description": "Synthetic loan-origination evaluation cases with specification-derived labels.",
+  "files": {
+    "dev.jsonl": "e7f7f552174f82fb2132e5c15e55b8dd59859cc5f12f897b1a5489ca66e840c4",
+    "heldout.jsonl": "7275e4610a5d0f515a38c46ae01b0d9263f46eb9e37eb963d3d01250a0d11fd5"
+  },
+  "generator": "loanflow.evaluation.builder",
+  "synthetic_only": true,
+  "version": "1.0.0"
+}

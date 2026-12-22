@@ -66,4 +66,5 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.File", "f
 "tests/**" = ["E501"]  # long lines are tolerated in test data tables
 "src/loanflow/api/**" = ["E501"]  # dense response-mapping tables kept on one line
 "scripts/**" = ["E501"]
+"src/loanflow/evaluation/builder.py" = ["E501"]  # dataset definition tables
 "src/loanflow/ui/**" = ["E501"]  # CSS/HTML string blocks
