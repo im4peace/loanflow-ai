@@ -25,6 +25,8 @@ class PolicyConfig(BaseModel):
     max_missed_payments_12m: int = Field(ge=0)
     refer_missed_payments_12m: int = Field(ge=0)
     max_income_multiple: Annotated[Decimal, Field(gt=0)]
+    min_stable_employment_months: int = Field(default=6, ge=0)
+    income_tolerance_pct: Annotated[Decimal, Field(ge=0, lt=1)] = Decimal("0.10")
 
 
 def _read_toml(path: str | Path) -> dict:

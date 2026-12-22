@@ -1,11 +1,14 @@
 """Typed LangGraph workflow.
 
-submission -> onboarding -> credit -> affordability -> policy -> underwriting -> human queue
+submission -> onboarding -> [documents -> verification -> kyc ->] credit -> affordability
+-> policy -> underwriting -> human queue. The bracketed stages exist only when simulated
+integrations are configured (``Services.integrations``); without them the Phase 2 path is unchanged.
 Every path ends at ``governance``. Nothing in this graph can approve a loan: the furthest it moves
 a case is PENDING_HUMAN_REVIEW. Each step persists a checkpoint, so a crashed run resumes at the
 first incomplete step; completed steps are skipped and their recorded routes replayed.
 """
 
+import base64
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TypedDict
@@ -18,8 +21,13 @@ from loanflow.agents.schemas import (
     AffordabilityResult,
     CreditAssessmentResult,
     CreditInput,
+    DocumentInput,
+    DocumentIntelligenceInput,
+    DocumentIntelligenceResult,
     ExecutionDigest,
     GovernanceInput,
+    KYCComplianceResult,
+    KYCInput,
     OnboardingInput,
     OnboardingResult,
     UnderwritingInput,
@@ -29,6 +37,13 @@ from loanflow.domain.enums import ApplicationStatus, AuditEventType, ExecutionSt
 from loanflow.domain.models import UnderwritingRecommendation
 from loanflow.llm.safety import safe_error
 from loanflow.orchestration.services import Services
+from loanflow.orchestration.verification import (
+    VerificationSummary,
+    credit_report_from,
+    entry_from,
+    income_from,
+    requests_for,
+)
 from loanflow.persistence.audit_verify import verify_chain
 from loanflow.policy.engine import PolicyEvaluation, evaluate_policy
 from loanflow.workflow.approval import current_fingerprint
@@ -44,7 +59,9 @@ PIPELINE = [
     S.PENDING_HUMAN_REVIEW,
 ]
 RUNNABLE = {S.SUBMITTED, S.VALIDATING, S.ASSESSMENT_IN_PROGRESS, S.PENDING_UNDERWRITING}
-SKIPPABLE = ("onboarding", "credit", "affordability", "policy", "underwriting")
+SKIPPABLE = ("onboarding", "documents", "credit", "affordability", "policy", "underwriting")
+# "verification" and "kyc" are deliberately NOT skippable: a failed integration is retried on
+# resume, and both are idempotent (gateway cache + runner idempotency) so re-running is cheap.
 
 
 class WorkflowState(TypedDict):
@@ -169,8 +186,9 @@ class WorkflowEngine:
             applicant=applicant,
             application=app,
             known_product_ids=sorted(svc.products),
-            has_credit_report=credit is not None,
-            has_income_assessment=income is not None,
+            # with integrations, bureau/income evidence is fetched later in the pipeline
+            has_credit_report=credit is not None or svc.integrations is not None,
+            has_income_assessment=income is not None or svc.integrations is not None,
             as_of_year=svc.clock().year,
         )
         out: OnboardingResult = self._agent(svc.onboarding, aid, corr, inp)
@@ -182,13 +200,116 @@ class WorkflowEngine:
         self._ensure(aid, S.ASSESSMENT_IN_PROGRESS)
         return "ok"
 
+    # ---- Phase 3 stages (only wired when integrations are configured) ----
+    def _documents(self, aid, corr, cp) -> str:
+        svc = self.svc
+        applicant, *_ = self._case(aid)
+        stored = svc.repos.documents.list_for_application(aid)
+        inp = DocumentIntelligenceInput(
+            documents=[
+                DocumentInput(
+                    document_id=str(d.document_id),
+                    filename=d.safe_name,
+                    content_b64=base64.b64encode(raw).decode("ascii"),
+                )
+                for d, raw in stored
+            ],
+            required_types=list(svc.required_documents),
+            applicant_name=applicant.full_name,
+            declared_income=applicant.gross_monthly_income,
+            income_tolerance=svc.policy.income_tolerance_pct,
+        )
+        out: DocumentIntelligenceResult = self._agent(svc.document_agent, aid, corr, inp)
+        svc.repos.case_data.put_assessment(aid, "documents", out)
+        if not out.complete:
+            self._update_cp(aid, note="documents: " + ",".join(out.issue_codes))
+            return "manual"
+        return "ok"
+
+    def _verification(self, aid, corr, cp) -> str:
+        """Fan out the four independent simulated checks in parallel; persist sequentially."""
+        svc = self.svc
+        applicant, *_ = self._case(aid)
+        self._ensure(aid, S.ASSESSMENT_IN_PROGRESS)
+        suite, req = svc.integrations, requests_for(applicant, corr)
+        outcomes = svc.gateway.call_many(
+            [
+                (suite.identity, req["identity"]),
+                (suite.screening, req["screening"]),
+                (suite.bureau, req["bureau"]),
+                (suite.income, req["income"]),
+            ],
+            aid,
+        )
+        summary = VerificationSummary(
+            entries={
+                k: entry_from(o)
+                for k, o in zip(
+                    ("identity", "screening", "bureau", "income"), outcomes, strict=True
+                )
+            }
+        )
+        svc.repos.case_data.put_assessment(aid, "verification", summary)
+        return "ok"
+
+    def _summary(self, aid) -> VerificationSummary:
+        got = self.svc.repos.case_data.get_assessment(aid, "verification", VerificationSummary)
+        if got is None:
+            raise StepFailedError("verification results are missing")
+        return got
+
+    def _kyc(self, aid, corr, cp) -> str:
+        svc = self.svc
+        e = self._summary(aid).entries
+        inp = KYCInput(
+            identity_status=e["identity"].status,
+            identity_error=e["identity"].error_class,
+            screening_status=e["screening"].status,
+            screening_error=e["screening"].error_class,
+            provenance=[e["identity"].provenance, e["screening"].provenance],
+        )
+        out: KYCComplianceResult = self._agent(svc.kyc, aid, corr, inp)
+        svc.repos.case_data.put_assessment(aid, "kyc", out)
+        note = "kyc/compliance: " + ",".join(out.reasons)
+        if out.route == "continue":
+            return "ok"
+        self._update_cp(aid, note=note)
+        if out.route == "block":
+            self._ensure(aid, S.ASSESSMENT_IN_PROGRESS)
+            svc.lifecycle.transition(aid, S.POLICY_INELIGIBLE, SYSTEM, "simulated compliance block")
+        return out.route
+
+    def _bureau_inputs(self, aid):
+        svc = self.svc
+        applicant, *_ = self._case(aid)
+        entry = self._summary(aid).entries["bureau"]
+        got = svc.gateway.lookup(
+            svc.integrations.bureau, requests_for(applicant, "x")["bureau"], aid
+        )
+        if got is None:
+            raise StepFailedError(f"credit bureau unresolved: {entry.error_class}")
+        return applicant, got
+
     def _credit(self, aid, corr, cp) -> str:
         applicant, _, credit, _ = self._case(aid)
+        issues: list[str] = []
+        prov: list[str] = []
+        if self.svc.integrations:
+            applicant, got = self._bureau_inputs(aid)
+            issues, prov = got.response.consistency_issues(), [got.provenance]
+            credit = None if issues else credit_report_from(applicant, got.response)
+            if credit:
+                self.svc.repos.case_data.put_credit_report(credit)
         out: CreditAssessmentResult = self._agent(
             self.svc.credit,
             aid,
             corr,
-            CreditInput(applicant_id=applicant.applicant_id, credit_report=credit),
+            CreditInput(
+                applicant_id=applicant.applicant_id,
+                credit_report=credit,
+                bureau_issues=issues,
+                provenance=prov,
+            ),
         )
         self.svc.repos.case_data.put_assessment(aid, "credit_assessment", out)
         if not out.data_available:
@@ -198,13 +319,30 @@ class WorkflowEngine:
 
     def _affordability(self, aid, corr, cp) -> str:
         svc = self.svc
-        _, app, credit, income = self._case(aid)
+        applicant, app, credit, income = self._case(aid)
+        verification, prov = "not_applicable", []
+        if svc.integrations:
+            entry = self._summary(aid).entries["income"]
+            got = svc.gateway.lookup(
+                svc.integrations.income, requests_for(applicant, "x")["income"], aid
+            )
+            if got is None:
+                raise StepFailedError(f"income verification unresolved: {entry.error_class}")
+            prov = [got.provenance]
+            income = income_from(applicant, got.response, svc.policy.min_stable_employment_months)
+            if income:
+                svc.repos.case_data.put_income_assessment(income)
+                verification = "verified"
+            else:
+                verification = "mismatch" if got.response.status == "mismatch" else "unverified"
         inp = AffordabilityInput(
             application=app,
             product=svc.products[app.product_id],
             income=income,
             credit_report=credit,
             max_dbr=svc.policy.max_dbr,
+            income_verification=verification,
+            provenance=prov,
         )
         out: AffordabilityResult = self._agent(svc.affordability, aid, corr, inp)
         svc.repos.case_data.put_assessment(aid, "affordability", out)
@@ -367,6 +505,9 @@ class WorkflowEngine:
         g = StateGraph(WorkflowState)
         steps = {
             "onboarding": self._onboarding,
+            "documents": self._documents,
+            "verification": self._verification,
+            "kyc": self._kyc,
             "credit": self._credit,
             "affordability": self._affordability,
             "policy": self._policy,
@@ -377,14 +518,35 @@ class WorkflowEngine:
             "safe_failure": self._failure,
             "governance": self._governance,
         }
+        phase3 = self.svc.integrations is not None
         for name, fn in steps.items():
+            if name in {"documents", "verification", "kyc"} and not phase3:
+                continue  # legacy mode: Phase 2 graph shape is unchanged
             g.add_node(name, self._wrap(name, fn))
         route = lambda s: s["route"]  # noqa: E731
         g.add_edge(START, "onboarding")
         fail = {"fail": "safe_failure"}
         g.add_conditional_edges(
-            "onboarding", route, {"ok": "credit", "manual": "manual_action", **fail}
+            "onboarding",
+            route,
+            {"ok": "documents" if phase3 else "credit", "manual": "manual_action", **fail},
         )
+        if phase3:
+            g.add_conditional_edges(
+                "documents", route, {"ok": "verification", "manual": "manual_action", **fail}
+            )
+            g.add_conditional_edges("verification", route, {"ok": "kyc", **fail})
+            g.add_conditional_edges(
+                "kyc",
+                route,
+                {
+                    "ok": "credit",
+                    "manual": "manual_action",
+                    "block": "ineligible_end",
+                    "retry": "safe_failure",
+                    **fail,
+                },
+            )
         g.add_conditional_edges(
             "credit", route, {"ok": "affordability", "manual": "manual_action", **fail}
         )

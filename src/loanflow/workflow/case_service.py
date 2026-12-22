@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from loanflow.domain.enums import ApplicationStatus, AuditEventType
 from loanflow.domain.models import Applicant, CreditReport, IncomeAssessment, LoanApplication
 from loanflow.persistence.container import Repositories
+from loanflow.persistence.errors import DuplicateRecordError, NotFoundError
 from loanflow.workflow.audit import AuditLogger
 from loanflow.workflow.checkpoint import CheckpointStore
 from loanflow.workflow.errors import ApprovalError
@@ -36,7 +37,7 @@ class CaseService:
         """Persist a DRAFT case atomically, then submit it. Idempotent failure on duplicates."""
         app = case.application.model_copy(update={"status": S.DRAFT})
         with self.repos.db.transaction():
-            self.repos.applicants.add(case.applicant)
+            self._ensure_applicant(case.applicant)
             self.repos.applications.add(app)
             if case.credit_report:
                 self.repos.case_data.put_credit_report(case.credit_report)
@@ -50,6 +51,16 @@ class CaseService:
             )
             self.lifecycle.transition(app.application_id, S.SUBMITTED, SYSTEM, "submitted")
         return app.application_id
+
+    def _ensure_applicant(self, applicant: Applicant) -> None:
+        """A returning applicant may open another application; their stored data must not differ."""
+        try:
+            stored = self.repos.applicants.get(applicant.applicant_id)
+        except NotFoundError:
+            self.repos.applicants.add(applicant)
+            return
+        if stored != applicant:
+            raise DuplicateRecordError("applicant id exists with different data")
 
     def amend(
         self,
