@@ -50,3 +50,23 @@ Build backend raised to `setuptools>=77`; CI upgrades `pip`, `setuptools` and `w
 ## 7. Telemetry
 No telemetry is intentionally enabled. LangSmith/LangChain tracing is off by default (forced on import, set again in CI). The only optional
 network client is the LLM adapter, which needs `LOANFLOW_LLM_PROVIDER=external` **and** `LOANFLOW_LLM_ALLOW_EXTERNAL=true` **and** a key.
+
+## Phase 4 additions (optional extras)
+`pip install -e ".[api,ui]"` – the deterministic core and workflow still install with the **three** runtime dependencies.
+
+| Package | Extra | Why | Licence (declared) |
+|---|---|---|---|
+| fastapi, starlette, uvicorn | api | REST service, OpenAPI, ASGI server | MIT / BSD-3 |
+| argon2-cffi | api | Argon2id password hashing (no custom crypto) | MIT |
+| python-multipart | api | multipart document upload | Apache-2.0 |
+| streamlit (+ pandas, numpy, pyarrow, altair, pillow, …) | ui | dashboard | Apache-2.0 / BSD / MIT-family |
+| requests | ui | the UI's HTTP client | Apache-2.0 |
+| httpx | dev | in-process `TestClient` | BSD-3 |
+
+Locks: `requirements.lock` (core), `requirements-app.lock` (core + api + ui, no test tools), `requirements-dev.lock` (everything).
+Regenerate with `uv pip compile pyproject.toml [--extra …] --universal --python-version 3.11 --generate-hashes -o <lock>`.
+
+**Accepted advisory:** `GHSA-rr9w-vmjp-9cg9` (Pillow `ImageMath` integer overflow; no fixed release when checked). Pillow is a transitive
+Streamlit dependency; LoanFlow does not call `ImageMath` and never decodes user-supplied images. CI ignores exactly this id; revisit it
+whenever Streamlit or Pillow is bumped. Licence obligations of the transitive set were **not** re-audited package by package in Phase 4:
+verify with a licence scanner before any redistribution.

@@ -41,6 +41,19 @@ Multi-agent AI loan origination demo (UAE, AED, Asia/Dubai). **Simulated banking
 25. The audit checkpoint store is a simulated anchor on the same host. Do not call the log tamper-proof or the anchor independent.
 26. Dependencies change only through `pyproject.toml` + regenerated hash-locked `requirements*.lock`; justify any new runtime dependency. Do not claim CI results until the remote workflow has run.
 
+## Phase 4 constraints (additional)
+27. The API/UI are optional extras. The core install keeps exactly three runtime dependencies. The UI reaches the system **only** through
+    `ui/client.py` (REST); no persistence/workflow/agent/auth import is allowed in `loanflow.ui` (AST-enforced).
+28. Authentication is Argon2id (`argon2-cffi`) + opaque server-side sessions stored as SHA-256 digests. No custom cryptography. Never log or
+    audit a raw username, password or token.
+29. A decision `Principal` comes only from `AuthService.authenticate` via `IdentityService.issue_from_authenticated` (callable only from
+    `auth/service.py`). Request bodies must never name a reviewer. The administrator, loan-operations and auditor roles hold no `decide:*`
+    capability; only `APPROVER_ROLES` may record APPROVED.
+30. Every API route declares its capability in `api/deps.py`; application-level ownership checks return 404 for foreign applications.
+31. The demo binds to loopback only. Do not add a code path that exposes a writable demo instance without isolation and abuse controls.
+32. Credentials are generated at setup into git-ignored `data/local/`; never commit them. Dashboard numbers come from stored records only.
+33. Screenshots in `docs/screenshots/` must be captured from the running app. Never fabricate one.
+
 ## Quality gates (all must pass before commit)
 ```
 ruff check .
@@ -61,5 +74,5 @@ python scripts/scan_secrets.py   # secret-pattern scan
 ## Layout
 `src/loanflow/{domain,finance,policy,synthetic}` pure core · `llm` providers · `persistence` SQLite ·
 `workflow` identity/lifecycle/approval · `agents` (+`runner.py`) · `orchestration` LangGraph · `integrations` SIMULATED adapters + gateway · `documents` untrusted-PDF handling ·
-`scenarios.py` reproducible scenarios · `audit_cli.py` · `api,ui` later phases ·
+`scenarios.py` reproducible scenarios · `audit_cli.py` · `auth` Argon2/session service · `api` FastAPI · `ui` Streamlit (REST only) ·
 `config/` illustrative policy and products · `docs/` PRD, architecture, backlog, governance.
