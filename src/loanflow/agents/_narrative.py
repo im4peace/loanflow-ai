@@ -2,6 +2,7 @@
 
 from loanflow.agents.schemas import Narrative
 from loanflow.llm.base import LLMError, LLMRequest, TokenUsage
+from loanflow.llm.guard import narrative_is_grounded
 from loanflow.llm.structured import StructuredLLMClient
 
 SYSTEM = (
@@ -28,4 +29,7 @@ def narrate(
         res = client.generate(request, Narrative)
     except LLMError:
         return None, None, client.provider.name, TokenUsage()
+    if not narrative_is_grounded(res.value.summary, facts).grounded:
+        # Deterministic control: ungrounded model text is discarded; usage is still reported.
+        return None, res.model, res.provider, res.usage
     return res.value, res.model, res.provider, res.usage

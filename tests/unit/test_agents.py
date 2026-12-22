@@ -319,7 +319,9 @@ def test_llm_narrative_cannot_change_outcome(clean_case, products, policy):
     )
     out = UnderwritingAgent(StructuredLLMClient(liar)).execute(inp).output
     assert out.outcome is base is RecommendationOutcome.REFER_TO_HUMAN
-    assert out.narrative_source == "llm" and out.rationale[-1].startswith(AI_PREFIX)
+    # Phase 5: the runtime grounding guard discards the lying narrative entirely.
+    assert out.narrative_source == "deterministic_fallback"
+    assert not any(AI_PREFIX in line or "APPROVED" in line for line in out.rationale)
     assert out.requires_human_decision is True
 
 
