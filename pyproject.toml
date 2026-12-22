@@ -7,6 +7,9 @@ name = "loanflow-ai"
 version = "0.1.0"
 description = "Multi-agent AI loan origination and decision orchestration platform (simulated UAE banking demo)."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Kaishar Imam" }]
 requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.6,<3",

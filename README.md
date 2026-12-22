@@ -121,4 +121,4 @@ src/loanflow/{auth,api}   Phase 4: Argon2/session auth, FastAPI service; src/loa
 tests/unit/  tests/api/  tests/ui/  tests/integration/ (multi-process)
 ```
 See `CLAUDE.md` for engineering constraints, `docs/PHASE_04_REPORT.md` for measured results and known limitations, and `docs/PUBLISHING.md` before pushing.
-No license has been chosen yet.
+Licensed under the MIT License (see `LICENSE`; dependency licences: `docs/LICENSES.md`).
