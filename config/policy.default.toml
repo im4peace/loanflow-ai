@@ -1,0 +1,14 @@
+# ILLUSTRATIVE demonstration lending policy. Not a real bank policy and not
+# regulatory guidance. Decimal values are strings to avoid float rounding.
+policy_id = "demo-policy"
+policy_version = "2026.1-demo"
+currency = "AED"
+
+max_dbr = "0.50"                 # max (existing obligations + new repayment) / income
+min_monthly_income = "5000.00"
+min_age_years = 21
+max_age_at_maturity_years = 65
+min_credit_score = 600           # simulated bureau scale 300-900
+max_missed_payments_12m = 2      # above this -> hard decline rule
+refer_missed_payments_12m = 1    # at/above this -> referral to human review
+max_income_multiple = "20"       # amount <= multiple x monthly income, else refer

@@ -1,0 +1,22 @@
+# ILLUSTRATIVE demonstration loan products (not real offers).
+[[products]]
+product_id = "PL-STD"
+name = "Demo Personal Loan"
+currency = "AED"
+rate_method = "reducing"
+annual_rate_pct = "7.99"
+min_amount = "10000.00"
+max_amount = "500000.00"
+min_tenor_months = 12
+max_tenor_months = 48
+
+[[products]]
+product_id = "PL-FLAT"
+name = "Demo Flat-Rate Personal Loan"
+currency = "AED"
+rate_method = "flat"
+annual_rate_pct = "4.25"
+min_amount = "5000.00"
+max_amount = "250000.00"
+min_tenor_months = 6
+max_tenor_months = 60
