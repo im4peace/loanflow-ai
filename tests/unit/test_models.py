@@ -51,7 +51,7 @@ def test_applicant_valid_and_synthetic():
 @pytest.mark.parametrize(
     "kw",
     [
-        {"national_id_ref": "784-1990-1234567-1"},
+        {"national_id_ref": "784-0000-0000000-0"},
         {"national_id_ref": "SYN-12"},
         {"gross_monthly_income": Decimal("-1")},
         {"gross_monthly_income": Decimal("1.234")},

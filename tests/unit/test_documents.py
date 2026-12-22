@@ -190,7 +190,7 @@ def test_missing_and_invalid_fields_detected():
     a = an(["SALARY CERTIFICATE", "Employee Name: Alpha Testcase", "Monthly Salary (AED): lots"])
     assert a.missing_fields == ["employer_name"] and a.invalid_fields == ["monthly_salary"]
     ident = an(["SYNTHETIC IDENTITY CARD", "Full Name: A B", "Date of Birth: 1990-01-01",
-                "Document Reference: 784-1990-1234567-1"])  # fmt: skip
+                "Document Reference: 784-0000-0000000-0"])  # fmt: skip
     assert ident.invalid_fields == ["document_reference"]  # real-looking id formats are rejected
     empty = an(["SALARY CERTIFICATE", "Employer:   "])
     assert set(empty.missing_fields) == {"employee_name", "employer_name", "monthly_salary"}

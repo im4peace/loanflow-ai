@@ -131,7 +131,7 @@ def test_requests_reject_real_looking_identifiers():
     from pydantic import ValidationError
 
     with pytest.raises(ValidationError):
-        idreq(ref="784-1990-1234567-1")
+        idreq(ref="784-0000-0000000-0")
 
 
 # ---------- screening ----------
