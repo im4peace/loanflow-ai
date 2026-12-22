@@ -110,9 +110,10 @@ class AuthService:
             raise UserError(f"unknown role {role!r}")
         if (
             not (3 <= len(username) <= 40)
-            or not username.replace("-", "").replace("_", "").isalnum()
+            or not username.replace("-", "").replace("_", "").replace(".", "").isalnum()
+            or not username.isascii()
         ):
-            raise UserError("username must be 3-40 letters, digits, '-' or '_'")
+            raise UserError("username must be 3-40 ASCII letters, digits, '.', '-' or '_'")
         if len(password) < MIN_PASSWORD or password.lower() == username:
             raise UserError(f"password must be at least {MIN_PASSWORD} characters")
         uid = uuid4()

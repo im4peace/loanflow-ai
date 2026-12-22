@@ -20,9 +20,9 @@ def is_loopback(host: str) -> bool:
         return False
 
 
-def checkpoint_key(path: Path) -> bytes:
+def checkpoint_key(path: Path, override: str | None = None) -> bytes:
     """A per-install random key kept beside the DB (git-ignored). Same-host: a SIMULATED anchor."""
-    env = os.environ.get("LOANFLOW_AUDIT_CHECKPOINT_KEY")
+    env = override if override is not None else os.environ.get("LOANFLOW_AUDIT_CHECKPOINT_KEY")
     if env:
         return env.encode()
     if not path.exists():
@@ -39,7 +39,9 @@ def config_from_env(env: dict[str, str] | None = None) -> ApiConfig:
         db_path=env.get("LOANFLOW_DB_PATH", str(base / "loanflow.db")),
         session_ttl_s=int(env.get("LOANFLOW_SESSION_TTL_S", "1800")),
         checkpoint_dir=str(base / "checkpoints"),
-        checkpoint_key=checkpoint_key(base / "checkpoint.key"),
+        checkpoint_key=checkpoint_key(
+            base / "checkpoint.key", env.get("LOANFLOW_AUDIT_CHECKPOINT_KEY")
+        ),
         demo_mode=env.get("LOANFLOW_DEMO_MODE", "1") != "0",
     )
 
