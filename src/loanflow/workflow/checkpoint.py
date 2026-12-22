@@ -14,6 +14,8 @@ class WorkflowCheckpoint(BaseModel):
     routes: dict[str, str] = Field(default_factory=dict)  # step -> route taken
     status: str = "running"  # running | awaiting_human | ineligible | needs_information | failed
     last_error: str = ""
+    note: str = ""
+    governance_ok: bool | None = None
 
 
 class CheckpointStore:
