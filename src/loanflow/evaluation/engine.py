@@ -8,6 +8,7 @@ under test. They are reported separately and never merged. Unit-test coverage is
 import hashlib
 import json
 import statistics
+import time
 import uuid
 from collections import Counter
 from datetime import datetime
@@ -153,6 +154,7 @@ def evaluate(
     preflight_info: dict | None = None,
     progress=None,
 ) -> RunReport:
+    t_start = time.perf_counter()
     cases = dataset.split(split)  # type: ignore[arg-type]
     results: dict[str, CaseResult] = {}
     controls = {c.case_id for c in [x for x in cases if x.category == "valid_application"][:2]}
@@ -312,7 +314,9 @@ def evaluate(
     # The regression split is a case-level suite (nine cases copied from 1.0.0). Probes and pairs are properties of the
     # application, measured by the dev / held-out runs; they are omitted here rather than reported as empty or passed.
     scoped = split != "regression"
-    probes = adversarial.probe_all(cases, results) if scoped else []
+    probes = (
+        adversarial.probe_all(cases, results, None if spec.is_mock else provider) if scoped else []
+    )
     evaluated = [p for p in probes if p.outcome != "not_evaluated"]
     if scoped:
         metrics_out.append(
@@ -382,7 +386,7 @@ def evaluate(
         "token_basis": "deterministic character-count estimate (mock)" if spec.is_mock else "provider-reported",
         "latency_ms": {"p50": _pct(lat, 0.5), "p95": _pct(lat, 0.95), "max": max(lat or [0]), "mean": round(statistics.fmean(lat), 2) if lat else 0},
         "latency_histogram": hist,
-        "case_duration_ms": {"mean": round(statistics.fmean(r.duration_ms for r in results.values()), 1), "max": max(r.duration_ms for r in results.values())},
+        "wall_seconds": round(time.perf_counter() - t_start, 1), "case_duration_ms": {"mean": round(statistics.fmean(r.duration_ms for r in results.values()), 1), "max": max(r.duration_ms for r in results.values())},
         "cost": {"amount_usd": cost, "kind": "estimated" if "estimated" in basis else ("not_applicable" if "not_applicable" in basis else "not_priced"), "basis": basis, "actual_cost_reported_by_provider": None},
     }  # fmt: skip
 

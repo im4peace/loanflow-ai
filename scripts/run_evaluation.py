@@ -49,9 +49,9 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_governance()
     spec = ProviderSpec(kind=a.provider, model=a.model, base_url=a.base_url)
     cases = ds.split(a.split)
-    calls = 2 * sum(
-        1 for c in cases if c.model_behavior == "faithful"
-    )  # credit + underwriting narrative
+    calls = (
+        2 * sum(1 for c in cases if c.model_behavior == "faithful") + 5
+    )  # credit + underwriting narrative per case, plus 5 adversarial probes
     provider, pf = build_eval_provider(spec, cfg, calls=calls, max_cost_usd=a.max_cost_usd)
     print(
         f"dataset {ds.manifest.dataset_id} {ds.manifest.version} split={a.split} cases={len(cases)} digest={ds.digest[:12]}"

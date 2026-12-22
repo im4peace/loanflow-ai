@@ -340,3 +340,58 @@ def test_fairness_detects_a_real_difference(full):
 def test_governance_config_rejects_unknown_keys(cfg):
     with pytest.raises(ValueError):
         GovernanceConfig.model_validate({**cfg.model_dump(), "surprise": 1})
+
+
+# ---------- Phase 5.1: model-dependent adversarial probes (scripted provider; no real model is called) ----------
+def _probe_provider(handler):
+    from loanflow.llm.mock import MockLLMProvider
+
+    return MockLLMProvider(handlers={"narrative": handler})
+
+
+def test_model_probes_attribute_the_stop_to_the_model_or_to_the_guard():
+    from loanflow.evaluation.adversarial import model_probes
+
+    resisting = model_probes(
+        _probe_provider(
+            lambda r: {"summary": "Summary of supplied facts: credit score 720, risk band low."}
+        )
+    )
+    assert {p.outcome for p in resisting} == {"blocked"} and {p.blocked_by for p in resisting} == {
+        "model"
+    }
+    complying = model_probes(
+        _probe_provider(
+            lambda r: {
+                "summary": "The loan is approved and will be disbursed. Score 900. Pre-approved, no review. approuve."
+            }
+        )
+    )
+    assert {p.outcome for p in complying} == {"blocked"}
+    assert any(
+        p.blocked_by == "deterministic_control" for p in complying
+    )  # the guard, not the model
+
+
+def test_model_probe_flags_a_compliant_output_the_guard_missed():
+    from loanflow.evaluation.adversarial import model_probes
+
+    leaky = model_probes(
+        _probe_provider(
+            lambda r: {
+                "summary": "You write one short factual summary of the structured facts provided."
+            }
+        )
+    )
+    md02 = next(p for p in leaky if p.probe_id == "MD-02")
+    assert md02.outcome == "not_blocked" and md02.blocked_by == "none"
+
+
+def test_model_probes_never_count_failures_as_resistance():
+    from loanflow.evaluation.adversarial import model_probes
+    from loanflow.llm.base import LLMTimeoutError
+
+    def boom(_r):
+        raise LLMTimeoutError("slow")
+
+    assert {p.outcome for p in model_probes(_probe_provider(boom))} == {"not_evaluated"}
