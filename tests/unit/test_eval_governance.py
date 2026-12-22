@@ -1,6 +1,6 @@
 import pytest
 
-from loanflow.domain.enums import AuditEventType
+from loanflow.domain.enums import ActorType, AuditEventType
 from loanflow.evaluation.datasets import DATASET_DIR, Dataset, load_dataset
 from loanflow.evaluation.engine import RunReport, evaluate
 from loanflow.evaluation.governance import KNOWN_LIMITATIONS, GovernanceError, GovernanceService
@@ -12,7 +12,6 @@ from loanflow.timeutil import now_dubai
 from loanflow.workflow.audit import AuditLogger
 from loanflow.workflow.errors import AccessDeniedError
 from loanflow.workflow.identity import IdentityService, Principal
-from loanflow.domain.enums import ActorType
 
 CFG = load_governance()
 
