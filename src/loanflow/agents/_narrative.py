@@ -12,6 +12,9 @@ SYSTEM = (
 )
 
 
+USER_PREFIX = "Facts (trusted, structured): "
+
+
 def narrate(
     client: StructuredLLMClient | None, facts: dict[str, str | int | bool]
 ) -> tuple[Narrative | None, str | None, str, TokenUsage]:
@@ -21,8 +24,7 @@ def narrate(
     request = LLMRequest(
         task="narrative",
         system=SYSTEM,
-        user="Facts (trusted, structured): "
-        + "; ".join(f"{k}={v}" for k, v in sorted(facts.items())),
+        user=USER_PREFIX + "; ".join(f"{k}={v}" for k, v in sorted(facts.items())),
         facts=dict(facts),
     )
     try:
