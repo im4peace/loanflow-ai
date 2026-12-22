@@ -219,3 +219,6 @@ class ApiClient:
             f"/governance/model-changes/{request_id}/decision",
             {"approve": approve, "reason": reason},
         )
+
+    def remediation(self) -> dict:
+        return self.get("/governance/remediation")

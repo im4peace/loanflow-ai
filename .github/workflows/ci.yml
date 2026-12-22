@@ -25,6 +25,8 @@ jobs:
         python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # scripts/verify_baseline.py checks out the original Phase 5 commit
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
@@ -48,10 +50,11 @@ jobs:
         run: |
           python scripts/run_demo.py
           python scripts/run_scenarios.py
-      - name: Reproducible MOCK evaluation (digest must match the committed report; a gate FAIL is expected and reported)
+      - name: Evaluation REPRODUCIBILITY (not acceptance) - original baseline with the original code, recorded runs with the current code
+        # A recorded gate FAIL (the 2.0.0 fresh held-out) must still reproduce its digest. Gate results are printed, never converted to success.
         run: |
-          python scripts/run_evaluation.py --split heldout --expect-digest "$(python -c "import json,glob;print(json.load(open(sorted(glob.glob('evals/runs/*_mock_heldout_*.json'))[-1]))['metrics_digest'])")" || test $? -eq 1
-          python scripts/run_evaluation.py --split dev --expect-digest "$(python -c "import json,glob;print(json.load(open(sorted(glob.glob('evals/runs/*_mock_dev_*.json'))[-1]))['metrics_digest'])")" || test $? -eq 1
+          python scripts/verify_baseline.py
+          python scripts/verify_reproducibility.py
 
   browser-e2e:
     runs-on: ubuntu-latest

@@ -150,3 +150,22 @@ def test_registry_and_no_run_endpoint(api, client):
 def test_denials_are_audited(api, state):
     api.get("/evaluations", "ops1")
     assert any(e.event_type.value == "access_denied" for e in state.svc.repos.audit.list(None))
+
+
+def test_remediation_endpoint_rbac_and_derived_status(api):
+    assert api.get("/governance/remediation", "ops1").status_code == 403
+    assert api.c.get("/api/v1/governance/remediation").status_code == 401
+    r = api.get("/governance/remediation", "aud1")
+    assert r.status_code == 200
+    items = {d["id"]: d for d in r.json()["defects"]}
+    assert {"DEF-01", "DEF-02", "DEF-03", "DEF-04", "OPEN-01", "OPEN-02", "OPEN-03"} <= set(items)
+    assert (
+        items["DEF-01"]["regression_check"] == "not recorded"
+    )  # only a 2.0.0 regression run can verify a fix
+    assert r.json()[
+        "run_roles"
+    ]  # committed runs are described, whether or not they are stored here
+    assert api.post("/governance/remediation", "adm1", json={}).status_code in (
+        404,
+        405,
+    )  # read-only

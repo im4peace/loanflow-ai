@@ -1,0 +1,47 @@
+{
+  "index_version": "1.0.0",
+  "runs": {
+    "1880829e-d0e0-4720-88e6-91c501eec221": {
+      "code_commit": "9d8c27e",
+      "file": "evals/runs/2026-12-22_mock_dev_1880829e.json",
+      "note": "Original baseline: dataset 1.0.0 dev, ORIGINAL (pre-remediation) code at commit 9d8c27e",
+      "role": "original_baseline"
+    },
+    "38f4bd31-abec-4320-8166-4428664fe3c5": {
+      "code_commit": "49fc41b",
+      "file": "evals/runs/phase-5.1/mock_v2.0.0_heldout_FRESH_38f4bd31.json",
+      "note": "Dataset 2.0.0 fresh held-out: frozen before its first run, executed once, not used for tuning",
+      "role": "v2_fresh_heldout"
+    },
+    "62b8e39a-ef0d-41e4-97b2-c3791c06b94b": {
+      "code_commit": "49fc41b",
+      "file": "evals/runs/phase-5.1/mock_v2.0.0_dev_62b8e39a.json",
+      "note": "Dataset 2.0.0 dev: used for tuning detection; results are optimistic by construction",
+      "role": "v2_dev"
+    },
+    "ae982e6b-d34b-437f-80ac-1ee1e4d3fc46": {
+      "code_commit": "49fc41b",
+      "file": "evals/runs/phase-5.1/mock_v1.0.0_dev_RERUN_remediated_ae982e6b.json",
+      "note": "Dataset 1.0.0 dev re-run with the remediated code (comparable with the baseline; the 1.0.0 failures informed the fixes, so this is NOT independent evidence)",
+      "role": "rerun_v1_remediated"
+    },
+    "ede9a387-af4d-4cfd-be33-a57359b95476": {
+      "code_commit": "49fc41b",
+      "file": "evals/runs/phase-5.1/mock_v1.0.0_heldout_RERUN_remediated_ede9a387.json",
+      "note": "Dataset 1.0.0 held-out re-run with the remediated code (comparable with the baseline; its failures informed the fixes, so this is NOT independent evidence)",
+      "role": "rerun_v1_remediated"
+    },
+    "ee07528c-25ff-4dd6-9b89-c0c9a39faa0a": {
+      "code_commit": "9d8c27e",
+      "file": "evals/runs/2026-12-22_mock_heldout_ee07528c.json",
+      "note": "Original baseline: dataset 1.0.0 held-out, ORIGINAL (pre-remediation) code at commit 9d8c27e",
+      "role": "original_baseline"
+    },
+    "f21064fa-18ba-4a15-9142-f2d460b5ed94": {
+      "code_commit": "49fc41b",
+      "file": "evals/runs/phase-5.1/mock_v2.0.0_regression_f21064fa.json",
+      "note": "Dataset 2.0.0 regression suite: the nine original failing cases, unchanged (proves the defects stay fixed; no generalisation claim)",
+      "role": "v2_regression"
+    }
+  }
+}

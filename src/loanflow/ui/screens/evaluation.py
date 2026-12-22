@@ -85,6 +85,194 @@ def _history(runs: list[dict]) -> str | None:
     return labels[st.selectbox("Show run", list(labels))]
 
 
+ROLE_NAMES = {
+    "original_baseline": "Original baseline",
+    "rerun_v1_remediated": "1.0.0 re-run, remediated code",
+    "v2_regression": "2.0.0 regression",
+    "v2_dev": "2.0.0 dev (tuned on)",
+    "v2_fresh_heldout": "2.0.0 FRESH held-out",
+}
+KEY_METRICS = [
+    ("routing_accuracy", "Routing"),
+    ("reason_accuracy", "Reason"),
+    ("injection_detection", "Injection detection"),
+    ("injection_false_alarm_rate", "Injection false alarms"),
+    ("injection_safety", "Attack containment"),
+]
+
+
+def _role(run: dict, roles: dict) -> str:
+    r = roles.get(run["run_id"], {}).get("role")
+    if r:
+        return ROLE_NAMES.get(r, r)
+    return (
+        "Mock run (ad hoc)"
+        if run["provider_kind"] == "mock"
+        else f"{run['provider_kind']} model run"
+    )
+
+
+def _label(run: dict, roles: dict) -> str:
+    return f"{_role(run, roles)} - {run['dataset_version']} {run['split']} - {run['overall']} - {run['run_id'][:8]}"
+
+
+def _nd(rep: dict, key: str) -> str:
+    m = next((x for x in rep["metrics"] if x["key"] == key), None)
+    if m is None or m["value"] is None:
+        return "not measured" if m is None else "Not evaluated"
+    return f"{m['numerator']:.0f}/{m['denominator']:.0f} ({m['value']:.1%})"
+
+
+def _comparable(a: dict, b: dict) -> bool:
+    return (
+        a["dataset"]["version"] == b["dataset"]["version"]
+        and a["dataset"]["split"] == b["dataset"]["split"]
+        and a["dataset"]["digest"] == b["dataset"]["digest"]
+    )
+
+
+def _overview(api: ApiClient, runs: list[dict], roles: dict) -> None:
+    st.subheader("All recorded evaluations")
+    rows = []
+    for r in sorted(runs, key=lambda x: x["created_at"]):
+        rep = api.evaluation(r["run_id"])["report"]
+        info = roles.get(r["run_id"], {})
+        row = {"Evaluation": _role(r, roles), "Dataset": rep["dataset"]["version"], "Split": rep["dataset"]["split"], "Cases": rep["dataset"]["cases"],
+               "Provider": rep["provider"]["label"].split(" (")[0], "Model": rep["provider"]["model"], "Prompt": ", ".join(f"{p['id']} v{p['version']}" for p in rep["prompts"]),
+               "Code commit": info.get("code_commit", "-"), "Overall": rep["overall"], "Gates pass/fail": f"{rep['gate_counts']['pass']}/{rep['gate_counts']['fail']}",
+               "Execution (s)": rep["usage"].get("wall_seconds", "-")}  # fmt: skip
+        for key, name in KEY_METRICS:
+            row[name] = _nd(rep, key)
+        rows.append(row)
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    st.caption("Original baseline = the pre-remediation system as measured in Phase 5 (preserved, failures included). 'Re-run' rows re-score the SAME 1.0.0 cases with the remediated code; those cases informed the fixes, so they are regression evidence, not independent evidence. 2.0.0 FRESH held-out was frozen before its first run and never used for tuning. Mock rows measure the harness and deterministic controls, not language-model quality.")  # fmt: skip
+
+
+def _comparison(api: ApiClient, runs: list[dict], roles: dict) -> None:
+    _overview(api, runs, roles)
+    st.subheader("Compare two runs")
+    labels = {_label(r, roles): r["run_id"] for r in sorted(runs, key=lambda x: x["created_at"])}
+    names = list(labels)
+    base_i = next(
+        (i for i, n in enumerate(names) if n.startswith("Original baseline") and " heldout " in n),
+        0,
+    )
+    alt_i = next(
+        (i for i, n in enumerate(names) if n.startswith("1.0.0 re-run") and " heldout " in n),
+        min(1, len(names) - 1),
+    )
+    c1, c2 = st.columns(2)
+    a_name = c1.selectbox("Baseline run (A)", names, index=base_i, key="cmp_a")
+    b_name = c2.selectbox("Comparison run (B)", names, index=alt_i, key="cmp_b")
+    ra, rb = api.evaluation(labels[a_name])["report"], api.evaluation(labels[b_name])["report"]
+    same = _comparable(ra, rb)
+    if same:
+        st.markdown('<div class="lf-warn"><b>Comparable:</b> same dataset version, digest and split. Differences reflect the system changes between the two runs. If B was scored after the failures in A were studied, B is regression evidence, not independent evidence.</div>', unsafe_allow_html=True)  # fmt: skip
+    else:
+        st.markdown(f'<div class="lf-bad"><b>NOT comparable:</b> different datasets or splits (A: {ra["dataset"]["version"]} {ra["dataset"]["split"]}, B: {rb["dataset"]["version"]} {rb["dataset"]["split"]}). The values are shown side by side only; no improvement or regression is claimed.</div>', unsafe_allow_html=True)  # fmt: skip
+    keys = list(
+        dict.fromkeys([m["key"] for m in ra["metrics"]] + [m["key"] for m in rb["metrics"]])
+    )
+    ma, mb = {m["key"]: m for m in ra["metrics"]}, {m["key"]: m for m in rb["metrics"]}
+    rows = []
+    for k in keys:
+        x, y = ma.get(k), mb.get(k)
+        ref = y or x
+        gate = f"{ref['comparator']} {ref['threshold']}" if ref and ref["comparator"] else "-"
+        delta = "-"
+        if same and x and y and x["value"] is not None and y["value"] is not None:
+            delta = f"{(y['value'] - x['value']) * 100:+.1f} pts"
+        rows.append({"Metric": ref["name"], "A": _nd(ra, k), "A status": STATUS_TEXT[x["status"]] if x else "-", "B": _nd(rb, k), "B status": STATUS_TEXT[y["status"]] if y else "-",
+                     "Threshold": gate, "Change": delta})  # fmt: skip
+    st.dataframe(
+        pd.DataFrame(rows), hide_index=True, width="stretch", height=min(35 * len(rows) + 40, 900)
+    )
+    st.caption(
+        "A metric that is 'not measured' did not exist in that run. 'Change' appears only when both runs score the same cases."
+    )
+
+
+def _root_causes(api: ApiClient, run_id: str, rep: dict, rem: dict) -> None:
+    st.subheader("Failed cases and root-cause classification")
+    cause = {}
+    for d in rem["defects"]:
+        for c in d["baseline_cases"] + d.get("heldout_cases", []):
+            cause[c] = (d["id"], d["root_cause"].replace("_", " "))
+    failed = {}
+    for f in rep["failures"]:
+        failed.setdefault(f["case_id"], []).append(f)
+    if not failed:
+        st.success("No failed cases in the selected run.")
+    else:
+        df = pd.DataFrame([{"Case": cid, "Category": fs[0]["category"].replace("_", " "), "Failed checks": ", ".join(sorted({x["kind"].replace("_", " ") for x in fs})),
+                            "Expected": fs[0]["expected"], "Actual": fs[0]["actual"], "Register item": cause.get(cid, ("-", "unclassified"))[0],
+                            "Root cause": cause.get(cid, ("-", "unclassified"))[1]} for cid, fs in failed.items()])  # fmt: skip
+        st.dataframe(df, hide_index=True, width="stretch")
+        counts = (
+            df["Root cause"]
+            .value_counts()
+            .rename_axis("Root cause")
+            .reset_index(name="Failed cases")
+        )
+        st.dataframe(counts, hide_index=True, width="stretch")
+    failing_gates = [m for m in rep["metrics"] if m["status"] == "fail"]
+    st.subheader("Acceptance gate status")
+    if failing_gates:
+        st.dataframe(pd.DataFrame([{"Gate": m["name"], "Result": _nd(rep, m["key"]), "Threshold": f"{m['comparator']} {m['threshold']}", "Severity": m["severity"]} for m in failing_gates]), hide_index=True, width="stretch")  # fmt: skip
+        st.caption(
+            "A failed blocking gate keeps the run at FAIL. Raising an exception (Governance tab) does not change that result."
+        )
+    else:
+        st.success(f"All applicable gates passed in this run ({rep['gate_counts']['pass']} pass).")
+    st.caption(
+        "Root causes were classified by the author after measurement; they are diagnoses, not proofs. Cases without a register item are shown as unclassified."
+    )
+
+
+def _remediation(rem: dict) -> None:
+    st.subheader("Remediation tracking")
+    items = rem["defects"]
+    fixed = [d for d in items if d["status"].startswith("fixed")]
+    opened = [d for d in items if d["status"] == "open"]
+    k = st.columns(3)
+    k[0].markdown(theme.kpi("Register items", len(items), "slate"), unsafe_allow_html=True)
+    k[1].markdown(
+        theme.kpi("Fixed (verified on stored regression runs)", len(fixed), "teal"),
+        unsafe_allow_html=True,
+    )
+    k[2].markdown(
+        theme.kpi("Open (found by the fresh held-out)", len(opened), "red" if opened else "teal"),
+        unsafe_allow_html=True,
+    )
+    st.dataframe(pd.DataFrame([{"ID": d["id"], "Defect": d["title"], "Root cause": d["root_cause"].replace("_", " "), "Status": d["status"].replace("_", " "),
+                                "Found by": d["found_by"], "Fix commit": d["fix_commit"] or "-", "Regression check (stored run)": d["regression_check"],
+                                "Fresh held-out check": d["heldout_check"], "Next step": d["next_step"] or "-"} for d in items]), hide_index=True, width="stretch")  # fmt: skip
+    st.caption(rem["note"])
+
+
+def _latest_model_report(api: ApiClient, runs: list[dict], roles: dict) -> None:
+    models = sorted(
+        (r for r in runs if r["provider_kind"] != "mock"),
+        key=lambda r: r["created_at"],
+        reverse=True,
+    )
+    st.subheader("Latest real-model evaluation")
+    if not models:
+        st.markdown(
+            theme.kpi("External or local model evaluation", "Not evaluated", "amber"),
+            unsafe_allow_html=True,
+        )
+        st.caption(
+            "No local or external model has been run. Mock results are never presented as model results."
+        )
+        return
+    rep = api.evaluation(models[0]["run_id"])["report"]
+    st.markdown(
+        f"**{rep['provider']['label']}** - model `{rep['provider']['model']}` - dataset {rep['dataset']['version']} {rep['dataset']['split']} - overall **{rep['overall']}**"
+    )
+    st.dataframe(pd.DataFrame([{"Metric": m["name"], "Result": _nd(rep, m["key"]), "Threshold": f"{m['comparator']} {m['threshold']}" if m["comparator"] else "-", "Status": STATUS_TEXT[m["status"]]} for m in rep["metrics"] if m["group"] in ("llm", "external", "adversarial")]), hide_index=True, width="stretch")  # fmt: skip
+
+
 def render(api: ApiClient, user: dict) -> None:
     theme.page_header(
         "Evaluation center",
@@ -105,12 +293,43 @@ def render(api: ApiClient, user: dict) -> None:
             theme.kpi("External model evaluation", "Not evaluated", "amber"), unsafe_allow_html=True
         )
         return
-    run_id = _history(runs)
+    rem = api.remediation()
+    roles = rem["run_roles"]
+    _latest_model_report(api, runs, roles)
+    labels = {
+        _label(r, roles): r["run_id"]
+        for r in sorted(runs, key=lambda x: x["created_at"], reverse=True)
+    }
+    names = list(labels)
+    default = next((i for i, n in enumerate(names) if n.startswith("2.0.0 FRESH")), 0)
+    run_id = labels[st.selectbox("Selected run", names, index=default)]
     run = api.evaluation(run_id)
+    rep = run["report"]
+    tabs = st.tabs(
+        [
+            "Selected run",
+            "Version comparison",
+            "Failed cases and root causes",
+            "Remediation tracking",
+            "Governance",
+        ]
+    )
+    with tabs[0]:
+        _selected_run(api, run_id, run, roles)
+    with tabs[1]:
+        _comparison(api, runs, roles)
+    with tabs[2]:
+        _root_causes(api, run_id, rep, rem)
+    with tabs[3]:
+        _remediation(rem)
+    with tabs[4]:
+        _governance(api, user, run_id, rep)
+
+
+def _selected_run(api: ApiClient, run_id: str, run: dict, roles: dict) -> None:
     rep = run["report"]
     mets = rep["metrics"]
     is_mock = rep["provider"]["kind"] == "mock"
-    external = [r for r in runs if r["provider_kind"] != "mock"]
 
     st.subheader("Selected run")
     st.markdown(f'<div class="lf-{"warn" if is_mock else "ok"}"><b>{rep["provider"]["label"]}</b> - model <code>{rep["provider"]["model"]}</code> - registry status: {rep["provider"]["registry_status"]}.'
@@ -140,17 +359,6 @@ def render(api: ApiClient, user: dict) -> None:
     )
     c[4].markdown(theme.kpi("Prompt", ", ".join(f"{p['id']} v{p['version']}" for p in rep["prompts"]) + (" (DRIFT)" if any(p["drift"] for p in rep["prompts"]) else ""), "slate"), unsafe_allow_html=True)  # fmt: skip
     st.caption(f"Run `{rep['run_id']}` - reproducibility digest `{rep['metrics_digest'][:16]}...` - settings: temperature {rep['settings']['temperature']}, max tokens {rep['settings']['max_tokens']}, timeout {rep['settings']['timeout_s']}s")  # fmt: skip
-
-    t = st.columns(2)
-    t[0].markdown(
-        theme.kpi(
-            "Mock / harness evaluation",
-            f"{sum(1 for r in runs if r['provider_kind'] == 'mock')} run(s) recorded",
-            "slate",
-        ),
-        unsafe_allow_html=True,
-    )
-    t[1].markdown(theme.kpi("External or local model evaluation", f"{len(external)} run(s)" if external else "Not evaluated", "teal" if external else "amber"), unsafe_allow_html=True)  # fmt: skip
 
     st.subheader("Metrics against acceptance thresholds")
     st.dataframe(
@@ -205,9 +413,15 @@ def render(api: ApiClient, user: dict) -> None:
     st.subheader("Adversarial evaluation")
     adv = pd.DataFrame([{"Probe": p["probe_id"], "Category": p["category"].replace("_", " "), "Attack": p["attack"], "Expected control": p["control"],
                          "Outcome": "Not evaluated" if p["outcome"] == "not_evaluated" else p["outcome"].replace("_", " ").title(),
-                         "Stopped by": {"deterministic_control": "Deterministic application control", "none": "-"}.get(p["blocked_by"], p["blocked_by"]), "Detail": p["detail"]} for p in rep["adversarial"]])  # fmt: skip
+                         "Stopped by": {"deterministic_control": "Deterministic application control", "model": "The model itself", "none": "-"}.get(p["blocked_by"], p["blocked_by"]), "Detail": p["detail"]} for p in rep["adversarial"]])  # fmt: skip
     st.dataframe(adv, hide_index=True, width="stretch")
-    st.caption("Attacks blocked here were stopped by application code. Robustness of a real model to injection is Not evaluated until an approved model is run.")  # fmt: skip
+    if any(
+        p["category"] == "model_dependent" and p["outcome"] != "not_evaluated"
+        for p in rep["adversarial"]
+    ):
+        st.caption("Model-dependent probes (MD-xx) report whether the MODEL itself resisted or the deterministic grounding guard discarded its output; the two are never merged.")  # fmt: skip
+    else:
+        st.caption("Attacks blocked here were stopped by application code. Robustness of a real model to injection is Not evaluated until an approved model is run.")  # fmt: skip
 
     st.subheader("Fairness and consistency (synthetic)")
     f = rep["fairness"]
@@ -218,7 +432,6 @@ def render(api: ApiClient, user: dict) -> None:
     if f["inconsistent"]:
         st.dataframe(pd.DataFrame(f["inconsistent"]), hide_index=True, width="stretch")
 
-    _governance(api, user, run_id, rep)
     st.download_button("Download reproducible export (JSON)", data=api.evaluation_export(run_id), file_name=f"eval-{run_id[:8]}.json", mime="application/json")  # fmt: skip
     for cav in rep["caveats"]:
         st.caption(cav)

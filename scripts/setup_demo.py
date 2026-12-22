@@ -25,22 +25,32 @@ ACCOUNTS = [
 
 
 def _record_mock_evaluations(state) -> None:
-    """Fresh, offline mock runs recorded for the Evaluation Center. Skipped when already stored."""
-    from loanflow.evaluation.datasets import DATASET_DIR, load_dataset
-    from loanflow.evaluation.engine import evaluate
-    from loanflow.evaluation.providers import ProviderSpec
+    """Record the COMMITTED, measured mock reports (evals/runs). Nothing is re-run or invented; each report's digest is verified."""
+    from loanflow.evaluation.engine import RunReport
+    from loanflow.evaluation.remediation import run_index
     from loanflow.workflow.identity import SYSTEM
 
-    if any(r["provider_kind"] == "mock" for r in state.governance.store.list_runs(200)):
-        print("Mock evaluation runs already recorded.")
-        return
-    ds = load_dataset(DATASET_DIR / "loanflow-golden-1.0.0")
-    for split in ("dev", "heldout"):
-        rep = evaluate(ds, split, ProviderSpec(), state.gov_config)
+    root = Path(__file__).resolve().parents[1]
+    files = sorted(root.glob("evals/runs/*.json")) + sorted(
+        root.glob("evals/runs/phase-5.1/*.json")
+    )
+    files = [f for f in files if f.name != "index.json"]
+    reports = sorted(
+        (RunReport.model_validate_json(f.read_text(encoding="utf-8")) for f in files),
+        key=lambda r: r.created_at,
+    )
+    known = set(run_index())
+    n = 0
+    for rep in reports:
+        if state.governance.store.get_run(rep.run_id):
+            continue
         state.governance.record_run(rep, SYSTEM)
+        n += 1
         print(
-            f"Recorded mock evaluation: split={split} overall={rep.overall} digest={rep.metrics_digest[:12]}"
+            f"Recorded committed mock report: dataset {rep.dataset['version']} split={rep.dataset['split']} overall={rep.overall} indexed={rep.run_id in known}"
         )
+    if not n:
+        print("Committed mock evaluation reports already recorded.")
 
 
 def main() -> int:
@@ -49,7 +59,7 @@ def main() -> int:
     ap.add_argument(
         "--with-evaluation",
         action="store_true",
-        help="run and record the offline MOCK evaluations (dev + held-out, ~40 s) if none are stored",
+        help="record the committed, measured MOCK evaluation reports (digest-verified) so the Evaluation Center has data",
     )
     args = ap.parse_args()
     cfg = config_from_env()

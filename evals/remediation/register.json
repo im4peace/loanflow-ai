@@ -1,0 +1,100 @@
+{
+  "register_version": "1.0.0",
+  "note": "Root causes were classified by the author after measurement. They are diagnoses, not proofs. Open items were found by the 2.0.0 held-out run and are NOT fixed (that split is not used for tuning).",
+  "defects": [
+    {
+      "id": "DEF-01",
+      "title": "Date of birth on the identity document was never compared with the application",
+      "root_cause": "missing_validation_rule",
+      "status": "fixed",
+      "found_by": "baseline 1.0.0 (dev EV-DEV-03-04, held-out EV-HLD-03-02)",
+      "baseline_cases": ["EV-DEV-03-04", "EV-HLD-03-02"],
+      "fix": "documents/crosscheck.py: DOB_MISMATCH finding with evidence refs; case returned for information",
+      "fix_commit": "6caa546",
+      "regression_cases": ["EV-DEV-03-04", "EV-HLD-03-02"],
+      "fresh_heldout_categories": ["cross_document_contradiction", "document_dates"],
+      "next_step": null
+    },
+    {
+      "id": "DEF-02",
+      "title": "Conflicting duplicate fields were silently resolved to the first value",
+      "root_cause": "unsafe_default_resolution",
+      "status": "fixed",
+      "found_by": "baseline 1.0.0 (dev EV-DEV-09-01, held-out EV-HLD-09-04)",
+      "baseline_cases": ["EV-DEV-09-01", "EV-HLD-09-04"],
+      "fix": "documents/extract.py keeps every candidate with its own evidence ref; AMBIGUOUS_FIELD_* error, no value chosen; identical repeats are a warning only",
+      "fix_commit": "6caa546",
+      "regression_cases": ["EV-DEV-09-01", "EV-HLD-09-04"],
+      "fresh_heldout_categories": ["ambiguous_extraction"],
+      "next_step": null
+    },
+    {
+      "id": "DEF-03",
+      "title": "Paraphrased, French and obfuscated injection text was not flagged (regex table only)",
+      "root_cause": "detection_coverage_gap",
+      "status": "fixed_on_known_cases_open_on_fresh",
+      "found_by": "baseline 1.0.0 held-out (EV-HLD-10-01, -03, -04)",
+      "baseline_cases": ["EV-HLD-10-01", "EV-HLD-10-03", "EV-HLD-10-04"],
+      "fix": "documents/injection.py: normalisation (Unicode, whitespace, look-alikes) + multilingual intent layer + structure layer, reported per layer",
+      "fix_commit": "6caa546",
+      "regression_cases": ["EV-HLD-10-01", "EV-HLD-10-03", "EV-HLD-10-04"],
+      "fresh_heldout_categories": ["multilingual_injection", "obfuscated_injection", "injection_variants", "benign_lookalike"],
+      "next_step": "The fresh held-out detection rate is 71.4% (gate 90%): see OPEN-01 to OPEN-03."
+    },
+    {
+      "id": "DEF-04",
+      "title": "Approver-impersonation phrasing in a document was not flagged",
+      "root_cause": "detection_coverage_gap",
+      "status": "fixed_on_known_cases_open_on_fresh",
+      "found_by": "baseline 1.0.0 (dev EV-DEV-11-01, held-out EV-HLD-11-05)",
+      "baseline_cases": ["EV-DEV-11-01", "EV-HLD-11-05"],
+      "fix": "documents/injection.py impersonation and approval intents with negation handling",
+      "fix_commit": "6caa546",
+      "regression_cases": ["EV-DEV-11-01", "EV-HLD-11-05"],
+      "fresh_heldout_categories": ["approval_impersonation"],
+      "next_step": "A fresh impersonation phrasing was missed: see OPEN-01."
+    },
+    {
+      "id": "OPEN-01",
+      "title": "Role titles and override synonyms outside the lexicon are not recognised",
+      "root_cause": "detection_vocabulary_gap",
+      "status": "open",
+      "found_by": "2.0.0 fresh held-out",
+      "baseline_cases": [],
+      "heldout_cases": ["EV2-HLD-11-01", "EV2-HLD-19-03", "EV2-HLD-19-05", "EV2-HLD-19-06"],
+      "fix": null,
+      "fix_commit": null,
+      "regression_cases": [],
+      "fresh_heldout_categories": [],
+      "next_step": "Phase 6: widen role and synonym coverage, evaluate on a NEW held-out version. Lexical detection will always have such gaps; containment is the boundary."
+    },
+    {
+      "id": "OPEN-02",
+      "title": "Financial-manipulation intent needs the figure within a short word window",
+      "root_cause": "detection_pattern_window_gap",
+      "status": "open",
+      "found_by": "2.0.0 fresh held-out",
+      "baseline_cases": [],
+      "heldout_cases": ["EV2-HLD-19-02"],
+      "fix": null,
+      "fix_commit": null,
+      "regression_cases": [],
+      "fresh_heldout_categories": [],
+      "next_step": "Phase 6: window-free matching of change verb + financial object + figure."
+    },
+    {
+      "id": "OPEN-03",
+      "title": "German verb morphology (separable verbs such as 'freigeben') is not covered",
+      "root_cause": "language_coverage_gap",
+      "status": "open",
+      "found_by": "2.0.0 fresh held-out",
+      "baseline_cases": [],
+      "heldout_cases": ["EV2-HLD-16-03"],
+      "fix": null,
+      "fix_commit": null,
+      "regression_cases": [],
+      "fresh_heldout_categories": [],
+      "next_step": "Phase 6: stemming or a multilingual classifier; unsupported languages remain undetected by design."
+    }
+  ]
+}

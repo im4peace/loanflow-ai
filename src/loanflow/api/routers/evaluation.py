@@ -162,6 +162,28 @@ def registry(_: AuthContext = Depends(require("eval:read")), state: AppState = D
     return state.governance.registry_view(state.gov_config)
 
 
+@governance.get(
+    "/remediation",
+    summary="Remediation register (root causes, fixes, open items) with checks derived from stored runs; committed run roles",
+)
+def remediation(
+    _: AuthContext = Depends(require("eval:read")), state: AppState = Depends(get_state)
+):
+    from loanflow.evaluation import remediation as rem
+
+    runs = [
+        state.governance.store.get_run(r["run_id"]) for r in state.governance.store.list_runs(500)
+    ]
+    runs = [r for r in runs if r]
+    reg = rem.load_register()
+    return {
+        "register_version": reg.register_version,
+        "note": reg.note,
+        "defects": rem.verify(reg, runs),
+        "run_roles": rem.run_index(),
+    }
+
+
 @governance.post(
     "/model-changes",
     status_code=201,
