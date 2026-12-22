@@ -1,0 +1,2 @@
+# Tooling used only by CI (not a project dependency). Pinned so the pipeline is reproducible.
+pip-audit==2.10.1

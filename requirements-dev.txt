@@ -1,3 +1,6 @@
+# Reproducible dev install:
+#   pip install --require-hashes -r requirements-dev.lock && pip install --no-deps -e .
+# Unpinned dev install (resolves within pyproject.toml ranges):
 -r requirements.txt
 pytest>=8
 pytest-cov>=5

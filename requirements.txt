@@ -1,1 +1,4 @@
+# Reproducible install (hash-verified, universal across platforms), then the project itself:
+#   pip install --require-hashes -r requirements.lock && pip install --no-deps -e .
+# Day-to-day development (resolves fresh, unpinned within pyproject ranges):
 -e .
