@@ -1,0 +1,23 @@
+# LOCAL demo only. SIMULATED banking, synthetic data, offline mock LLM, no credentials in this file.
+# The UI is published on the HOST's loopback only. Do not change 127.0.0.1 to 0.0.0.0 or a LAN address.
+services:
+  loanflow:
+    build: .
+    image: loanflow-ai-demo:local
+    ports:
+      - "127.0.0.1:8501:8501"
+    environment:
+      LOANFLOW_LLM_PROVIDER: mock
+    volumes:
+      - loanflow-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/loanflow/.streamlit
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+
+volumes:
+  loanflow-data:

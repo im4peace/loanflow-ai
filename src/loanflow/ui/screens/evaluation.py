@@ -19,8 +19,8 @@ STATUS_TEXT = {
     "not_evaluated": "Not evaluated",
     "reported": "Reported (not gated)",
 }
-GROUPS = {"pipeline": "Deterministic pipeline (application controls)", "llm": "LLM narrative (provider under test)",
-          "adversarial": "Adversarial", "fairness": "Fairness / consistency", "external": "External-model only", "scorer": "Scorer validity"}  # fmt: skip
+GROUPS = {"pipeline": "Pipeline", "llm": "LLM narrative",
+          "adversarial": "Adversarial", "fairness": "Fairness", "external": "External only", "scorer": "Scorer"}  # fmt: skip
 OVERALL_TONE = {"PASS": "teal", "FAIL": "red", "INCOMPLETE": "amber"}
 
 
@@ -174,17 +174,19 @@ def render(api: ApiClient, user: dict) -> None:
     with b:
         st.subheader("Token usage, latency and cost")
         u = rep["usage"]
-        k = st.columns(3)
+        k = st.columns([1, 1.5, 1.5])
         k[0].markdown(theme.kpi("Model calls", u["calls"], "slate"), unsafe_allow_html=True)
         k[1].markdown(
-            theme.kpi("Tokens in / out", f"{u['input_tokens']} / {u['output_tokens']}", "slate"),
+            theme.kpi(
+                "Tokens in / out", f"{u['input_tokens']:,} / {u['output_tokens']:,}", "slate"
+            ),
             unsafe_allow_html=True,
         )
         cost = u["cost"]
         k[2].markdown(
             theme.kpi(
                 "Cost",
-                {"not_applicable": "Not applicable", "not_priced": "Not priced"}.get(
+                {"not_applicable": "N/A (mock)", "not_priced": "Not priced"}.get(
                     cost["kind"], f"USD {cost['amount_usd']} (estimated)"
                 ),
                 "slate",
