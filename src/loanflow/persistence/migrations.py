@@ -74,6 +74,28 @@ MIGRATIONS: list[tuple[int, str, str]] = [
             BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END;
         """,
     ),
+    (
+        4,
+        "integrations_documents_dedupe",
+        """
+        CREATE TABLE integration_calls (
+            call_id TEXT PRIMARY KEY,
+            application_id TEXT NOT NULL REFERENCES applications(application_id),
+            adapter TEXT NOT NULL, idempotency_key TEXT NOT NULL,
+            status TEXT NOT NULL, created_at TEXT NOT NULL,
+            payload TEXT NOT NULL, response_json TEXT);
+        CREATE UNIQUE INDEX uq_integration_success_key ON integration_calls(idempotency_key)
+            WHERE status = 'succeeded';
+        CREATE TABLE documents (
+            document_id TEXT PRIMARY KEY,
+            application_id TEXT NOT NULL REFERENCES applications(application_id),
+            sha256 TEXT NOT NULL, payload TEXT NOT NULL, content BLOB NOT NULL,
+            UNIQUE (application_id, sha256));
+        CREATE TABLE application_dedupe (
+            dedupe_key TEXT PRIMARY KEY,
+            application_id TEXT NOT NULL REFERENCES applications(application_id));
+        """,
+    ),
 ]
 
 

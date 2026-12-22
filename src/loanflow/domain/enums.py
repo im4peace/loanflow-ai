@@ -89,6 +89,9 @@ class AuditEventType(StrEnum):
     WORKFLOW_CHECKPOINT = "workflow_checkpoint"
     GOVERNANCE_CHECK = "governance_check"
     ACCESS_DENIED = "access_denied"
+    INTEGRATION_CALLED = "integration_called"
+    DOCUMENT_RECEIVED = "document_received"
+    DUPLICATE_REJECTED = "duplicate_rejected"
 
 
 class PolicySeverity(StrEnum):

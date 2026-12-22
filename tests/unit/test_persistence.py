@@ -252,7 +252,7 @@ def test_workflow_state_cas(repos, clean_case):
 # ---- migrations ----
 def test_migrations_idempotent_and_tracked(mem_db):
     db = mem_db
-    assert migrate(db) == [1, 2, 3]
+    assert migrate(db) == [m[0] for m in MIGRATIONS]
     assert migrate(db) == []
     names = [
         r["name"] for r in db.conn.execute("SELECT name FROM schema_migrations ORDER BY version")

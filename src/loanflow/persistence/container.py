@@ -19,6 +19,9 @@ class Repositories:
     executions: i.ExecutionRepository
     workflow: i.WorkflowStateRepository
     audit: i.AuditRepository
+    integrations: i.IntegrationRepository
+    documents: i.DocumentRepository
+    dedupe: i.DedupeRepository
 
     @classmethod
     def sqlite(cls, db: Database | None = None, *, run_migrations: bool = True) -> "Repositories":
@@ -35,4 +38,7 @@ class Repositories:
             executions=s.SqliteExecutionRepository(db),
             workflow=s.SqliteWorkflowStateRepository(db),
             audit=s.SqliteAuditRepository(db),
+            integrations=s.SqliteIntegrationRepository(db),
+            documents=s.SqliteDocumentRepository(db),
+            dedupe=s.SqliteDedupeRepository(db),
         )

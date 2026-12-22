@@ -17,6 +17,7 @@ from loanflow.domain.models import (
     LoanApplication,
     UnderwritingRecommendation,
 )
+from loanflow.domain.records import IntegrationCallRecord, StoredDocument
 
 M = TypeVar("M", bound=BaseModel)
 
@@ -112,3 +113,29 @@ class AuditRepository(ABC):
     def head(self) -> tuple[int, str] | None: ...
     @abstractmethod
     def list(self, application_id: UUID | None = None) -> list[AuditEvent]: ...
+
+
+class IntegrationRepository(ABC):
+    @abstractmethod
+    def add(self, record: IntegrationCallRecord, response_json: str | None) -> None:
+        """Raises DuplicateRecordError if a succeeded call with the same key exists."""
+
+    @abstractmethod
+    def find_succeeded(self, key: str) -> tuple[IntegrationCallRecord, str] | None: ...
+    @abstractmethod
+    def list_for_application(self, application_id: UUID) -> list[IntegrationCallRecord]: ...
+
+
+class DocumentRepository(ABC):
+    @abstractmethod
+    def add(self, doc: StoredDocument, content: bytes) -> None: ...
+    @abstractmethod
+    def list_for_application(self, application_id: UUID) -> list[tuple[StoredDocument, bytes]]: ...
+
+
+class DedupeRepository(ABC):
+    @abstractmethod
+    def get(self, key: str) -> UUID | None: ...
+    @abstractmethod
+    def put(self, key: str, application_id: UUID) -> None:
+        """Insert or replace the mapping."""

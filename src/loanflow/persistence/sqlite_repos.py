@@ -18,6 +18,7 @@ from loanflow.domain.models import (
     LoanApplication,
     UnderwritingRecommendation,
 )
+from loanflow.domain.records import IntegrationCallRecord, StoredDocument
 from loanflow.persistence import interfaces as i
 from loanflow.persistence.db import Database
 from loanflow.persistence.errors import (
@@ -369,3 +370,73 @@ class SqliteAuditRepository(_Base, i.AuditRepository):
                 (str(application_id),),
             )
         return [AuditEvent.model_validate_json(r["payload"]) for r in rows]
+
+
+class SqliteIntegrationRepository(_Base, i.IntegrationRepository):
+    def add(self, record: IntegrationCallRecord, response_json: str | None) -> None:
+        self._insert(
+            "INSERT INTO integration_calls VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                str(record.call_id),
+                str(record.application_id),
+                record.adapter,
+                record.idempotency_key,
+                record.status,
+                record.created_at.isoformat(),
+                _json(record),
+                response_json,
+            ),
+            "succeeded integration call with this key",
+        )
+
+    def find_succeeded(self, key: str) -> tuple[IntegrationCallRecord, str] | None:
+        row = self.db.conn.execute(
+            "SELECT payload, response_json FROM integration_calls "
+            "WHERE idempotency_key = ? AND status = 'succeeded'",
+            (key,),
+        ).fetchone()
+        if not row:
+            return None
+        return IntegrationCallRecord.model_validate_json(row["payload"]), row["response_json"]
+
+    def list_for_application(self, application_id: UUID) -> list[IntegrationCallRecord]:
+        rows = self.db.conn.execute(
+            "SELECT payload FROM integration_calls WHERE application_id = ? "
+            "ORDER BY created_at, rowid",
+            (str(application_id),),
+        )
+        return [IntegrationCallRecord.model_validate_json(r["payload"]) for r in rows]
+
+
+class SqliteDocumentRepository(_Base, i.DocumentRepository):
+    def add(self, doc: StoredDocument, content: bytes) -> None:
+        self._insert(
+            "INSERT INTO documents VALUES (?, ?, ?, ?, ?)",
+            (str(doc.document_id), str(doc.application_id), doc.sha256, _json(doc), content),
+            "document (same content already stored for this application)",
+        )
+
+    def list_for_application(self, application_id: UUID) -> list[tuple[StoredDocument, bytes]]:
+        rows = self.db.conn.execute(
+            "SELECT payload, content FROM documents WHERE application_id = ? ORDER BY rowid",
+            (str(application_id),),
+        )
+        return [
+            (StoredDocument.model_validate_json(r["payload"]), bytes(r["content"])) for r in rows
+        ]
+
+
+class SqliteDedupeRepository(_Base, i.DedupeRepository):
+    def get(self, key: str) -> UUID | None:
+        row = self.db.conn.execute(
+            "SELECT application_id FROM application_dedupe WHERE dedupe_key = ?", (key,)
+        ).fetchone()
+        return UUID(row["application_id"]) if row else None
+
+    def put(self, key: str, application_id: UUID) -> None:
+        with self.db.transaction() as c:
+            c.execute(
+                "INSERT INTO application_dedupe VALUES (?, ?) ON CONFLICT(dedupe_key) "
+                "DO UPDATE SET application_id = excluded.application_id",
+                (key, str(application_id)),
+            )

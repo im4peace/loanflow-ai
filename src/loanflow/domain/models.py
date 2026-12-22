@@ -97,7 +97,7 @@ class CreditReport(DomainModel):
 class IncomeAssessment(DomainModel):
     applicant_id: UUID
     verified_monthly_income: NonNegMoney
-    method: Literal["declared", "payslip_verified", "bank_statement_verified"]
+    method: Literal["declared", "payslip_verified", "bank_statement_verified", "employer_verified"]
     income_stable: bool
     notes: str = ""
 
