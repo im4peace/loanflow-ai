@@ -28,6 +28,13 @@ from loanflow.timeutil import DUBAI_TZ
 NOW = datetime(2026, 1, 15, 10, 0, tzinfo=DUBAI_TZ)
 
 
+@pytest.fixture
+def mem_db():
+    db = Database()
+    yield db
+    db.close()
+
+
 def seed(repos, case):
     repos.applicants.add(case.applicant)
     repos.applications.add(case.application)
@@ -243,8 +250,8 @@ def test_workflow_state_cas(repos, clean_case):
 
 
 # ---- migrations ----
-def test_migrations_idempotent_and_tracked():
-    db = Database()
+def test_migrations_idempotent_and_tracked(mem_db):
+    db = mem_db
     assert migrate(db) == [1, 2, 3]
     assert migrate(db) == []
     names = [
@@ -253,8 +260,8 @@ def test_migrations_idempotent_and_tracked():
     assert names == [m[1] for m in MIGRATIONS]
 
 
-def test_migration_failure_rolls_back_and_reports():
-    db = Database()
+def test_migration_failure_rolls_back_and_reports(mem_db):
+    db = mem_db
     bad = [
         (1, "ok", "CREATE TABLE t (a INTEGER);"),
         (2, "bad", "CREATE TABLE u (a INTEGER); SELECT nope FROM zzz;"),
@@ -266,8 +273,8 @@ def test_migration_failure_rolls_back_and_reports():
     assert [r[0] for r in db.conn.execute("SELECT version FROM schema_migrations")] == [1]
 
 
-def test_migration_gap_and_rename_detected():
-    db = Database()
+def test_migration_gap_and_rename_detected(mem_db):
+    db = mem_db
     with pytest.raises(MigrationError):
         migrate(db, [(2, "x", "SELECT 1")])
     migrate(db, [(1, "a", "CREATE TABLE q (a INTEGER);")])
@@ -284,3 +291,4 @@ def test_file_database_persists_across_connections(tmp_path, clean_case):
     r1.db.close()
     r2 = Repositories.sqlite(Database(path))
     assert r2.applicants.get(clean_case.applicant.applicant_id) == clean_case.applicant
+    r2.db.close()
