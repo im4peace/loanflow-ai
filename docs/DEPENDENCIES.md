@@ -66,7 +66,18 @@ network client is the LLM adapter, which needs `LOANFLOW_LLM_PROVIDER=external` 
 Locks: `requirements.lock` (core), `requirements-app.lock` (core + api + ui, no test tools), `requirements-dev.lock` (everything).
 Regenerate with `uv pip compile pyproject.toml [--extra …] --universal --python-version 3.11 --generate-hashes -o <lock>`.
 
-**Accepted advisory:** `GHSA-rr9w-vmjp-9cg9` (Pillow `ImageMath` integer overflow; no fixed release when checked). Pillow is a transitive
-Streamlit dependency; LoanFlow does not call `ImageMath` and never decodes user-supplied images. CI ignores exactly this id; revisit it
-whenever Streamlit or Pillow is bumped. Licence obligations of the transitive set were **not** re-audited package by package in Phase 4:
-verify with a licence scanner before any redistribution.
+### Accepted advisory: GHSA-rr9w-vmjp-9cg9 (Pillow, rechecked 2026-12-22)
+* **Finding:** `pip-audit` reports Pillow 13.0.0. `ImageMath` integer divide/modulo does not guard `INT32_MIN / -1`, so a program that runs
+  an `ImageMath` divide or modulo on a mode-`I` image obtained from a crafted TIFF can be crashed (denial of service). OSV lists
+  `last_affected: 13.0.0`; **no fixed release exists** (13.0.0 is the newest on PyPI; the advisory was published the same day as the recheck).
+* **Compatibility:** Streamlit requires `pillow>=9.2.0,<14`, so any patched 13.x/14-pre release in that range would install without changes.
+* **Exposure:** Pillow is a transitive dependency of Streamlit (UI extra only; it is absent from `requirements.lock`). LoanFlow imports no
+  `PIL` module, calls no `ImageMath`, accepts only PDF uploads (type-checked, 1 MiB) and never decodes user-supplied images; Streamlit
+  itself uses Pillow only for its own static assets. The API process does not load Pillow at all. Impact if exploited: crash of the local
+  UI process; no data disclosure or code execution is claimed by the advisory.
+* **Handling:** CI ignores exactly this id (`--ignore-vuln GHSA-rr9w-vmjp-9cg9`). **The scan is therefore NOT clean**; it reports one
+  accepted, documented finding.
+* **Remediation plan:** (1) Dependabot is configured (`.github/dependabot.yml`) and will propose the patched Pillow; (2) when a fixed version exists, regenerate the
+  locks, remove the `--ignore-vuln` flag and this section; (3) review every Streamlit/Pillow bump for new advisories; (4) if a fix is still
+  absent after 30 days, re-evaluate pinning `pillow<13` or removing the UI extra from any shared deployment.
+Full per-package licence review: `docs/LICENSES.md`.
