@@ -23,7 +23,11 @@ class IncomeAffordabilityAgent(BaseAgent[AffordabilityInput, AffordabilityResult
         return f"computable={out.computable} affordable={out.is_affordable}"
 
     def evidence_refs(self, application_id, inp):
-        refs = [f"application:{application_id}", f"product:{inp.product.product_id}"]
+        refs = [
+            f"application:{application_id}",
+            f"product:{inp.product.product_id}",
+            *inp.provenance,
+        ]
         if inp.income:
             refs.append(f"income_assessment:{inp.income.applicant_id}")
         if inp.credit_report:
@@ -31,6 +35,10 @@ class IncomeAffordabilityAgent(BaseAgent[AffordabilityInput, AffordabilityResult
         return refs
 
     def execute(self, inp: AffordabilityInput) -> AgentOutcome[AffordabilityResult]:
+        if inp.income_verification in {"unverified", "mismatch"}:
+            return AgentOutcome(
+                AffordabilityResult(computable=False, reason=f"income_{inp.income_verification}")
+            )
         if inp.income is None or inp.credit_report is None:
             why = "missing_income_assessment" if inp.income is None else "missing_credit_report"
             return AgentOutcome(AffordabilityResult(computable=False, reason=why))

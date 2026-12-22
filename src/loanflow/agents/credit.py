@@ -27,11 +27,19 @@ class CreditAssessmentAgent(BaseAgent[CreditInput, CreditAssessmentResult]):
         )
 
     def evidence_refs(self, application_id, inp):
-        refs = [f"application:{application_id}"]
+        refs = [f"application:{application_id}", *inp.provenance]
         return refs + ([f"credit_report:{inp.applicant_id}"] if inp.credit_report else [])
 
     def execute(self, inp: CreditInput) -> AgentOutcome[CreditAssessmentResult]:
         r = inp.credit_report
+        if inp.bureau_issues:  # an internally inconsistent report is not evidence
+            out = CreditAssessmentResult(
+                data_available=False, credit_score=None, risk_band="unknown", risk_indicators=[],
+                missing=[f"bureau_data_inconsistent:{c}" for c in inp.bureau_issues],
+                summary="The simulated bureau report is internally inconsistent; it was not used.",
+                narrative_source="deterministic",
+            )  # fmt: skip
+            return AgentOutcome(out)
         if r is None:
             out = CreditAssessmentResult(
                 data_available=False, credit_score=None, risk_band="unknown", risk_indicators=[],

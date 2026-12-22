@@ -54,6 +54,8 @@ class OnboardingResult(AgentModel):
 class CreditInput(AgentModel):
     applicant_id: UUID
     credit_report: CreditReport | None
+    bureau_issues: list[str] = Field(default_factory=list)  # data-quality codes from the adapter
+    provenance: list[str] = Field(default_factory=list)  # integration call evidence refs
 
 
 class RiskIndicator(AgentModel):
@@ -79,6 +81,11 @@ class AffordabilityInput(AgentModel):
     income: IncomeAssessment | None
     credit_report: CreditReport | None
     max_dbr: Decimal
+    # "not_applicable": legacy/preloaded evidence. "unverified"/"mismatch" block computation.
+    income_verification: Literal["verified", "unverified", "mismatch", "not_applicable"] = (
+        "not_applicable"
+    )
+    provenance: list[str] = Field(default_factory=list)
 
 
 class AffordabilityResult(AgentModel):
@@ -141,3 +148,58 @@ class GovernanceFinding(AgentModel):
 class GovernanceReport(AgentModel):
     ok: bool
     findings: list[GovernanceFinding]
+
+
+# ---- document intelligence ----
+class DocumentInput(AgentModel):
+    document_id: str
+    filename: str
+    content_b64: str = Field(repr=False)  # raw bytes: never logged, never sent to any model
+
+
+class DocumentIntelligenceInput(AgentModel):
+    documents: list[DocumentInput]
+    required_types: list[str]
+    applicant_name: str | None = None
+    declared_income: Decimal | None = None
+    income_tolerance: Decimal = Decimal("0.10")
+
+
+class DocumentSummary(AgentModel):
+    document_id: str
+    doc_type: str
+    fields_found: list[str]
+    missing_fields: list[str]
+    invalid_fields: list[str]
+    injection_flags: list[str]
+    evidence_refs: list[str]
+    rejected_reason: str | None = None
+
+
+class DocumentIntelligenceResult(AgentModel):
+    complete: bool
+    documents: list[DocumentSummary]
+    missing_document_types: list[str]
+    consistency_issues: list[str]
+    injection_detected: bool
+    documented_income: Decimal | None = None
+    issue_codes: list[str]
+
+
+# ---- KYC / compliance ----
+class KYCInput(AgentModel):
+    # None means the call did not return a usable answer (see *_error)
+    identity_status: str | None
+    identity_error: str | None = None
+    screening_status: str | None
+    screening_error: str | None = None
+    provenance: list[str] = Field(default_factory=list)
+
+
+class KYCComplianceResult(AgentModel):
+    kyc_status: Literal["verified", "failed", "needs_information", "unresolved"]
+    compliance_status: Literal["clear", "needs_human_review", "blocked", "unresolved"]
+    route: Literal["continue", "manual", "block", "retry"]
+    reasons: list[str]
+    verified: bool  # True only when identity is verified AND screening is clear
+    requires_human_review: bool
