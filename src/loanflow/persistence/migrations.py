@@ -130,6 +130,40 @@ MIGRATIONS: list[tuple[int, str, str]] = [
             PRIMARY KEY (user_id, idem_key));
         """,
     ),
+    (
+        6,
+        "ai_evaluation_governance",
+        """
+        CREATE TABLE eval_runs (
+            run_id TEXT PRIMARY KEY,
+            created_at TEXT NOT NULL,
+            dataset_id TEXT NOT NULL, dataset_version TEXT NOT NULL, dataset_digest TEXT NOT NULL,
+            split TEXT NOT NULL,
+            provider_kind TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, label TEXT NOT NULL,
+            overall TEXT NOT NULL,
+            gates_passed INTEGER NOT NULL, gates_failed INTEGER NOT NULL, gates_not_evaluated INTEGER NOT NULL,
+            metrics_digest TEXT NOT NULL, report_sha256 TEXT NOT NULL, report_json TEXT NOT NULL);
+        CREATE INDEX idx_eval_runs_created ON eval_runs(created_at);
+        CREATE TABLE eval_exceptions (
+            exception_id TEXT PRIMARY KEY,
+            run_id TEXT NOT NULL REFERENCES eval_runs(run_id),
+            metric_key TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('pending', 'accepted', 'rejected')),
+            justification TEXT NOT NULL,
+            raised_by TEXT NOT NULL, raised_at TEXT NOT NULL,
+            decided_by TEXT, decided_at TEXT, decision_reason TEXT);
+        CREATE TABLE model_change_requests (
+            request_id TEXT PRIMARY KEY,
+            created_at TEXT NOT NULL, requested_by TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('model', 'prompt', 'provider')),
+            subject_id TEXT NOT NULL, from_version TEXT NOT NULL, to_version TEXT NOT NULL,
+            run_id TEXT NOT NULL REFERENCES eval_runs(run_id),
+            rationale TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('requested', 'approved', 'rejected')),
+            decided_by TEXT, decided_at TEXT, decision_reason TEXT,
+            accepted_exceptions INTEGER NOT NULL DEFAULT 0);
+        """,
+    ),
 ]
 
 

@@ -100,6 +100,11 @@ class AuditEventType(StrEnum):
     USER_MANAGED = "user_managed"
     SCENARIO_CONFIGURED = "scenario_configured"
     CHECKPOINT_PUBLISHED = "checkpoint_published"
+    EVAL_RUN_RECORDED = "eval_run_recorded"
+    EVAL_EXCEPTION_RAISED = "eval_exception_raised"
+    EVAL_EXCEPTION_DECIDED = "eval_exception_decided"
+    MODEL_CHANGE_REQUESTED = "model_change_requested"
+    MODEL_CHANGE_DECIDED = "model_change_decided"
 
 
 class PolicySeverity(StrEnum):
