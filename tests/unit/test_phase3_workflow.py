@@ -508,3 +508,22 @@ def test_core_banking_simulation_is_read_only_and_labelled(products):
     prev = cb.preview_schedule("PL-STD", Decimal("12000.00"), 12)
     assert len(prev.installments) == 12 and prev.binding is False and prev.simulated
     assert not any(hasattr(cb, n) for n in ("book_loan", "disburse", "book", "create_loan"))
+
+
+def test_identical_request_may_be_resubmitted_only_after_a_human_rejection():
+    import uuid
+
+    from loanflow.workflow.approval import current_fingerprint
+
+    svc, _, aid, out, case = run_case()
+    again = case.application.model_copy(update={"application_id": uuid.uuid4()})
+    assert svc.submissions.submit(CaseFile(case.applicant, again)).duplicate  # still pending review
+    svc.identity.register_reviewer("rev-9", "Noor Reviewer", "loan_officer", PW)
+    human = svc.identity.authenticate("rev-9", PW)
+    rec = svc.repos.recommendations.latest(aid)
+    fp = current_fingerprint(svc.repos, aid)
+    svc.approval.decide(human, aid, rec.recommendation_id, rec.version, fp,
+                        DecisionOutcome.DECLINED, "synthetic test decline")  # fmt: skip
+    assert svc.repos.applications.get(aid)[0].status is S.REJECTED
+    fresh = svc.submissions.submit(CaseFile(case.applicant, again))
+    assert not fresh.duplicate and fresh.application_id == again.application_id != aid
