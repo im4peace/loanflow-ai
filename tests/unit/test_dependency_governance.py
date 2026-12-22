@@ -15,16 +15,23 @@ def _pins(name: str) -> dict[str, str]:
     }
 
 
-def _declared(extra: bool) -> list[str]:
+def _declared(extra: bool, groups: tuple[str, ...] = ("dev", "api", "ui")) -> list[str]:
     proj = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    reqs = list(proj["dependencies"]) + (proj["optional-dependencies"]["dev"] if extra else [])
+    reqs = list(proj["dependencies"])
+    if extra:
+        for g in groups:
+            reqs += proj["optional-dependencies"][g]
     return [re.split(r"[<>=!~ ;\[]", r, maxsplit=1)[0].lower().replace("_", "-") for r in reqs]
 
 
 def test_every_direct_dependency_is_pinned_with_hashes_in_the_lock_files():
-    for lock, extra in (("requirements.lock", False), ("requirements-dev.lock", True)):
+    for lock, extra, groups in (
+        ("requirements.lock", False, ()),
+        ("requirements-app.lock", True, ("api", "ui")),
+        ("requirements-dev.lock", True, ("dev", "api", "ui")),
+    ):
         pins, text = _pins(lock), (ROOT / lock).read_text(encoding="utf-8")
-        assert all(name in pins for name in _declared(extra)), lock
+        assert all(name in pins for name in _declared(extra, groups)), lock
         # every pinned requirement carries at least one sha256 hash
         blocks = re.split(r"\n(?=[A-Za-z0-9_.-]+==)", text)[1:]
         assert blocks and all("--hash=sha256:" in b for b in blocks), lock
@@ -34,6 +41,16 @@ def test_dev_lock_is_a_superset_of_the_runtime_lock_with_equal_versions():
     runtime, dev = _pins("requirements.lock"), _pins("requirements-dev.lock")
     assert all(dev.get(k) == v for k, v in runtime.items())
     assert {"pytest", "pytest-cov", "ruff"} <= set(dev)
+    app = _pins("requirements-app.lock")
+    assert all(app.get(k) == v for k, v in runtime.items())
+    assert all(dev.get(k) == v for k, v in app.items())
+    assert {"fastapi", "uvicorn", "argon2-cffi", "streamlit"} <= set(app)
+    assert not {"pytest", "ruff"} & set(app)  # the demo lock carries no test tooling
+
+
+def test_optional_app_dependencies_never_leak_into_the_core_lock():
+    core = _pins("requirements.lock")
+    assert not {"fastapi", "uvicorn", "streamlit", "argon2-cffi", "pandas"} & set(core)
 
 
 def test_runtime_dependency_set_stays_small_and_declared():
