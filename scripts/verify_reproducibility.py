@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main() -> int:
     index = json.loads((ROOT / "evals" / "runs" / "index.json").read_text(encoding="utf-8"))["runs"]
     bad = 0
-    for run_id, info in sorted(index.items(), key=lambda kv: kv[1]["file"]):
+    for info in sorted(index.values(), key=lambda v: v["file"]):
         if info["role"] == "original_baseline":
             continue  # reproduced by scripts/verify_baseline.py with the ORIGINAL code
         rep = json.loads((ROOT / info["file"]).read_text(encoding="utf-8"))
