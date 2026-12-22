@@ -20,7 +20,12 @@ from loanflow.policy.engine import PolicyEvaluation
 from loanflow.timeutil import now_dubai
 from loanflow.workflow.audit import AuditLogger
 from loanflow.workflow.errors import AccessDeniedError, ApprovalError, StaleApprovalError
-from loanflow.workflow.identity import DECIDER_ROLES, IdentityService, Principal
+from loanflow.workflow.identity import (
+    APPROVER_ROLES,
+    DECIDER_ROLES,
+    IdentityService,
+    Principal,
+)
 from loanflow.workflow.lifecycle_service import LifecycleService
 
 S = ApplicationStatus
@@ -77,6 +82,8 @@ class ApprovalService:
     ) -> ApprovalDecision:
         try:
             self.identity.require_human(principal, DECIDER_ROLES)
+            if outcome is DecisionOutcome.APPROVED and principal.role not in APPROVER_ROLES:
+                raise AccessDeniedError(f"role {principal.role!r} may not approve")
         except AccessDeniedError as exc:
             self._refuse(principal, application_id, exc)
         if not reason or not reason.strip():

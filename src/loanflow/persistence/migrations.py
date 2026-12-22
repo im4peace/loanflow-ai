@@ -96,6 +96,40 @@ MIGRATIONS: list[tuple[int, str, str]] = [
             application_id TEXT NOT NULL REFERENCES applications(application_id));
         """,
     ),
+    (
+        5,
+        "auth_ownership_idempotency",
+        """
+        CREATE TABLE users (
+            user_id TEXT PRIMARY KEY,
+            username TEXT NOT NULL UNIQUE,
+            display_name TEXT NOT NULL,
+            role TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL);
+        CREATE TABLE sessions (
+            session_id TEXT PRIMARY KEY,
+            token_hash TEXT NOT NULL UNIQUE,
+            user_id TEXT NOT NULL REFERENCES users(user_id),
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            revoked_at TEXT);
+        CREATE TABLE login_attempts (
+            attempt_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            subject TEXT NOT NULL,
+            attempted_at TEXT NOT NULL,
+            succeeded INTEGER NOT NULL);
+        CREATE INDEX idx_login_attempts_subject ON login_attempts(subject, attempted_at);
+        CREATE TABLE application_owners (
+            application_id TEXT PRIMARY KEY REFERENCES applications(application_id),
+            user_id TEXT NOT NULL REFERENCES users(user_id));
+        CREATE TABLE api_idempotency (
+            user_id TEXT NOT NULL, idem_key TEXT NOT NULL,
+            request_hash TEXT NOT NULL, status_code INTEGER NOT NULL, response_json TEXT NOT NULL,
+            PRIMARY KEY (user_id, idem_key));
+        """,
+    ),
 ]
 
 

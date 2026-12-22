@@ -92,6 +92,14 @@ class AuditEventType(StrEnum):
     INTEGRATION_CALLED = "integration_called"
     DOCUMENT_RECEIVED = "document_received"
     DUPLICATE_REJECTED = "duplicate_rejected"
+    LOGIN_SUCCEEDED = "login_succeeded"
+    LOGIN_FAILED = "login_failed"
+    LOGIN_RATE_LIMITED = "login_rate_limited"
+    LOGOUT = "logout"
+    SESSION_REJECTED = "session_rejected"
+    USER_MANAGED = "user_managed"
+    SCENARIO_CONFIGURED = "scenario_configured"
+    CHECKPOINT_PUBLISHED = "checkpoint_published"
 
 
 class PolicySeverity(StrEnum):

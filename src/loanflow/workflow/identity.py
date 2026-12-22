@@ -17,8 +17,13 @@ from dataclasses import dataclass, field
 from loanflow.domain.enums import ActorType, AgentName
 from loanflow.workflow.errors import AccessDeniedError
 
-DECIDER_ROLES = frozenset({"loan_officer", "credit_manager"})
-KNOWN_ROLES = DECIDER_ROLES | {"auditor"}
+# Phase 2 roles (kept for compatibility) plus the Phase 4 demonstration roles.
+APPROVER_ROLES = frozenset({"loan_officer", "credit_manager", "credit_underwriter"})
+# A risk reviewer may decline or return a case but can never approve one.
+DECIDER_ROLES = APPROVER_ROLES | {"risk_reviewer"}
+# loan_operations (intake/workflow), auditor (read-only) and administrator (user/config management)
+# are deliberately NOT deciders: administrators do not inherit approval authority.
+KNOWN_ROLES = DECIDER_ROLES | {"auditor", "loan_operations", "administrator"}
 _ITERATIONS = 50_000
 
 
@@ -76,6 +81,20 @@ class IdentityService:
             ActorType.HUMAN, r.reviewer_id, r.display_name, r.role,
             self._token(ActorType.HUMAN, r.reviewer_id, r.role),
         )  # fmt: skip
+
+    def issue_from_authenticated(self, actor_id: str, display_name: str, role: str) -> Principal:
+        """Mint a HUMAN principal for an identity that ``auth.AuthService`` has ALREADY verified
+        (password + live session). Only that service may call this; an AST test enforces it.
+        The decision's identity therefore always comes from the server-side session."""
+        if role not in KNOWN_ROLES:
+            raise AccessDeniedError(f"unknown role {role!r}")
+        return Principal(
+            ActorType.HUMAN,
+            actor_id,
+            display_name,
+            role,
+            self._token(ActorType.HUMAN, actor_id, role),
+        )
 
     def verify(self, principal: Principal) -> bool:
         """True for SYSTEM/AGENT principals (no human authority claimed) and authentic humans."""
