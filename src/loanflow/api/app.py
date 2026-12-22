@@ -10,15 +10,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
 from loanflow.api import errors
-from loanflow.api.routers import applications, auth, monitoring
+from loanflow.api.routers import applications, auth, evaluation, monitoring
 from loanflow.api.state import ApiConfig, AppState
 from loanflow.auth.service import AuthService
 from loanflow.config import Settings
+from loanflow.evaluation.governance import GovernanceService
+from loanflow.evaluation.governance_config import load_governance
 from loanflow.integrations.suite import build_suite
 from loanflow.orchestration.graph import WorkflowEngine
 from loanflow.orchestration.services import build_services
 from loanflow.persistence.container import Repositories
 from loanflow.persistence.db import Database
+from loanflow.persistence.eval_store import EvalStore
 from loanflow.persistence.reporting import ReportingQueries
 from loanflow.policy.config import load_policy, load_products
 from loanflow.scenarios import ROOT, SimulatedCrash
@@ -49,6 +52,8 @@ def build_state(config: ApiConfig, root: Path = ROOT) -> AppState:
             raise SimulatedCrash(step)
 
     state.engine = WorkflowEngine(svc, before_step=before_step)
+    state.governance = GovernanceService(EvalStore(repos.db), svc.identity, svc.audit, svc.clock)
+    state.gov_config = load_governance(root / "config" / "ai_governance.toml")
     return state
 
 
@@ -90,6 +95,7 @@ def create_app(config: ApiConfig | None = None, state: AppState | None = None) -
 
     for r in (auth.router, auth.users_router, applications.aux, applications.router,
               monitoring.health, monitoring.agents, monitoring.integrations, monitoring.audit,
-              monitoring.dashboard, monitoring.demo):  # fmt: skip
+              monitoring.dashboard, monitoring.demo, evaluation.router,
+              evaluation.governance):  # fmt: skip
         app.include_router(r, prefix=API_PREFIX)
     return app

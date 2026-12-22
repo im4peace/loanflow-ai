@@ -14,6 +14,7 @@ from loanflow.documents.errors import (
     UnsupportedFileTypeError,
 )
 from loanflow.domain.lifecycle import InvalidTransitionError
+from loanflow.evaluation.governance import GovernanceError
 from loanflow.integrations.errors import IntegrationConfigError
 from loanflow.persistence.errors import (
     ConcurrencyError,
@@ -56,6 +57,7 @@ _MAP: list[tuple[type[Exception], int, str]] = [
     (DocumentError, 400, "DOCUMENT_REJECTED"),
     (UserError, 422, "INVALID_USER"),
     (IntegrationConfigError, 422, "INVALID_SIMULATION_CONFIG"),
+    (GovernanceError, 422, "GOVERNANCE_REFUSED"),
 ]
 
 

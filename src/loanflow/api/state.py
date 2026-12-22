@@ -1,6 +1,7 @@
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from loanflow.auth.service import AuthService
 from loanflow.orchestration.graph import WorkflowEngine
@@ -34,3 +35,5 @@ class AppState:
     root: Path = Path(".")
     current_app: str = ""
     crash_plan: dict[str, str] = field(default_factory=dict)  # application_id -> step (demo only)
+    governance: Any = None  # evaluation.governance.GovernanceService
+    gov_config: Any = None  # evaluation.governance_config.GovernanceConfig

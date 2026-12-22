@@ -15,10 +15,20 @@ CAPS: dict[str, frozenset[str]] = {
         {"app:create", "app:run", "doc:upload", "sim:configure", "view:own"}
     ),
     "credit_underwriter": frozenset(
-        {"view:all", "decide:approve", "decide:decline", "decide:return"}
+        {"view:all", "decide:approve", "decide:decline", "decide:return", "eval:read", "eval:raise"}
     ),
-    "risk_reviewer": frozenset({"view:all", "decide:decline", "decide:return"}),
-    "auditor": frozenset({"view:all", "audit:read", "audit:verify", "audit:export"}),
+    "risk_reviewer": frozenset(
+        {
+            "view:all",
+            "decide:decline",
+            "decide:return",
+            "eval:read",
+            "eval:raise",
+            "eval:decide",
+            "model:decide",
+        }
+    ),
+    "auditor": frozenset({"view:all", "audit:read", "audit:verify", "audit:export", "eval:read"}),
     "administrator": frozenset(
         {
             "view:all",
@@ -29,6 +39,9 @@ CAPS: dict[str, frozenset[str]] = {
             "audit:verify",
             "audit:export",
             "audit:checkpoint",
+            "eval:read",
+            "eval:raise",
+            "model:request",
         }  # fmt: skip
     ),  # no decide:* -- administrators never inherit underwriting authority
 }
