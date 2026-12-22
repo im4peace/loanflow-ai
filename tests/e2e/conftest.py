@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 import requests
 
-from tests.api.conftest import heldout_report  # noqa: F401  (a real, measured mock run)
+from tests.api.conftest import heldout_report  # noqa: F401  (a real, measured mock run; fixture reuse)
 
 ROOT = Path(__file__).resolve().parents[2]
 REQUIRE = os.environ.get("LOANFLOW_REQUIRE_E2E") == "1"
@@ -55,7 +55,7 @@ def _wait(url: str, proc: subprocess.Popen, seconds: int = 90) -> None:
 
 
 @pytest.fixture(scope="session")
-def stack(tmp_path_factory, heldout_report):
+def stack(tmp_path_factory, heldout_report):  # noqa: F811
     if sync_playwright is None:
         _skip_or_fail("playwright is not installed (pip install -e .[e2e])")
     local = tmp_path_factory.mktemp("e2e-local")

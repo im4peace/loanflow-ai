@@ -64,8 +64,8 @@ def test_exception_form_is_available_only_to_roles_that_may_raise(client, state,
     adm = _at(client, "adm1")
     assert any("Failed gate" in s.label for s in adm.selectbox)
     assert not any("Pending exception" in s.label for s in adm.selectbox)
-    assert (
-        not any("Failed gate" in s.label for s in _at(client, "uw1").selectbox) is False
+    assert any(
+        "Failed gate" in s.label for s in _at(client, "uw1").selectbox
     )  # underwriter may raise
     assert not any(
         "Failed gate" in s.label for s in _at(client, "aud1").selectbox
