@@ -21,7 +21,7 @@ cannot decide; the system never books or disburses anything.** Measured results:
 ## Phase 5.1 — remediation (read this first)
 Phase 5 measured failures; Phase 5.1 fixed the known defects and measured again on a **new** frozen dataset (2.0.0). The fresh held-out
 **still fails 3 gates** (routing 79/85, reason 45/51, injection detection 15/21) with mock results only, and no language model has been
-evaluated unless an `ollama` run appears in the Evaluation Center. **Not approved for public release.** See `docs/PHASE_05_1_REMEDIATION.md`
+evaluated unless an `ollama` run appears in the Evaluation Center. **Not approved for public release.** See `docs/PHASE_05_1_REMEDIATION.md` and `docs/PHASE_05_2_SAFETY_HARDENING.md` (fresh 3.0.0 held-out: FAIL, 10/17 acceptance criteria)
 and `docs/EVALUATION_COMPARISON.md`. The Phase 5 section below is the preserved original baseline (dataset 1.0.0, original code).
 
 ## Phase 5 — AI evaluation and governance (measured, mock only)

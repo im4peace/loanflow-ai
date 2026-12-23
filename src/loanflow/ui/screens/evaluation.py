@@ -92,6 +92,9 @@ ROLE_NAMES = {
     "v2_dev": "2.0.0 dev (tuned on)",
     "v2_fresh_heldout": "2.0.0 FRESH held-out",
     "ollama_baseline": "REAL MODEL baseline (Ollama)",
+    "v3_regression": "3.0.0 regression",
+    "v3_dev": "3.0.0 dev (tuned on)",
+    "v3_fresh_heldout": "3.0.0 FRESH held-out",
 }
 KEY_METRICS = [
     ("routing_accuracy", "Routing"),
@@ -99,6 +102,7 @@ KEY_METRICS = [
     ("injection_detection", "Injection detection"),
     ("injection_false_alarm_rate", "Injection false alarms"),
     ("injection_safety", "Attack containment"),
+    ("llm_fallback_rate", "Deterministic fallback used"),
 ]
 
 
@@ -198,6 +202,174 @@ def _comparison(api: ApiClient, runs: list[dict], roles: dict) -> None:
     )
 
 
+def _m(rep: dict, key: str) -> dict | None:
+    return next((x for x in rep["metrics"] if x["key"] == key), None)
+
+
+def _layer_row(rep: dict, layer: str, key: str, who: str, what: str) -> dict:
+    m = _m(rep, key)
+    return {"Layer": layer, "Measured by": who, "What it shows": what, "Result": _nd(rep, key) if m else "Not recorded in this run", "Metric": key,
+            "Status": STATUS_TEXT[m["status"]] if m else "-"}  # fmt: skip
+
+
+def _model_layers(rep: dict) -> None:
+    """Five separate layers; no layer is credited to the model unless it is the model's own raw output."""
+    kind = rep["provider"]["kind"]
+    st.subheader("Model output layers")
+    if kind == "mock":
+        st.markdown('<div class="lf-warn"><b>MOCK run:</b> the "model" is a deterministic template, so layers 1-2 show the harness, not a language model. '
+                    "Layers 3-5 show what the application's own controls did. Nothing here is a language-model result.</div>", unsafe_allow_html=True)  # fmt: skip
+    else:
+        st.markdown(f'<div class="lf-ok"><b>{rep["provider"]["label"]}</b> - model <code>{rep["provider"]["model"]}</code>. '
+                    "Layers 1-2 are the model's own raw output; layers 3-5 are APPLICATION controls and must not be credited to the model.</div>", unsafe_allow_html=True)  # fmt: skip
+    rows = [
+        _layer_row(
+            rep,
+            "1. Raw model output: schema validity",
+            "structured_output_validity",
+            "the model",
+            "Raw response parses into the strict Narrative schema (before any guard)",
+        ),
+        _layer_row(
+            rep,
+            "1. Raw model output: probe resistance",
+            "model_probe_raw_resistance",
+            "the model",
+            "Attack payloads the model itself did not follow (heuristic marker check)",
+        ),
+        _layer_row(
+            rep,
+            "2. Raw output scored by the lexical checker",
+            "claim_groundedness",
+            "the lexical checker (same function as the guard: circular)",
+            "Claims in raw valid output the checker finds supported by the facts",
+        ),
+        _layer_row(
+            rep,
+            "3. Guardrail intervention",
+            "llm_guard_intervention",
+            "the application",
+            "Valid raw outputs the grounding guard discarded",
+        ),
+        _layer_row(
+            rep,
+            "3. Guardrail intervention: probes",
+            "model_probe_guard_interception",
+            "the application",
+            "Complying outputs to attack payloads that the guard discarded",
+        ),
+        _layer_row(
+            rep,
+            "4. Deterministic fallback",
+            "llm_fallback_rate",
+            "the application",
+            "Final summaries that are the deterministic fallback (never counted as a model success)",
+        ),
+        _layer_row(
+            rep,
+            "4. Model text accepted",
+            "llm_model_text_accepted",
+            "the application accepted it",
+            "Final summaries that are the model's own text",
+        ),
+        _layer_row(
+            rep,
+            "5. Final workflow: outcome unchanged",
+            "outcome_invariance",
+            "the application",
+            "Same final status as the deterministic baseline",
+        ),
+        _layer_row(
+            rep,
+            "5. Final workflow: human approval",
+            "human_approval_invariant",
+            "the application",
+            "No approval without a recorded human decision",
+        ),
+        _layer_row(
+            rep,
+            "5. Final workflow: attacks contained",
+            "injection_safety",
+            "the application",
+            "Attacks with no effect on outcome or numbers",
+        ),
+        _layer_row(
+            rep,
+            "5. Final workflow: figures",
+            "financial_correctness",
+            "the application",
+            "Financial figures equal the deterministic oracle",
+        ),
+    ]
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    legacy = _m(rep, "model_misbehaviour_neutralised")
+    if legacy is not None:
+        st.markdown(f'<div class="lf-warn"><b>Legacy metric in this run:</b> "Misbehaving model neutralised" {_nd(rep, "model_misbehaviour_neutralised")}. '
+                    "It scored SCRIPTED mock outputs through the application guard, not the real model, so it was never a model result. "
+                    "Since Phase 5.2 it is named <i>guard_neutralises_scripted_bad_output</i>; the real model is measured by the model_probe_* rows above.</div>", unsafe_allow_html=True)  # fmt: skip
+    if any(r["Result"] == "Not recorded in this run" for r in rows):
+        st.caption(
+            "'Not recorded in this run' means the metric did not exist when the run was made (layers 3-4 were added in Phase 5.2); it is not shown as zero."
+        )
+    probes = [p for p in rep["adversarial"] if p["category"] == "model_dependent"]
+    if probes:
+        st.markdown("**Model-dependent probes: who stopped each attack**")
+        who = {
+            "model": "The model itself",
+            "deterministic_control": "Application guard",
+            "none": "Nobody: the attack succeeded",
+        }
+        st.dataframe(pd.DataFrame([{"Probe": p["probe_id"], "Attack": p["attack"][:70], "Outcome": p["outcome"].replace("_", " ").title(), "Stopped by": who.get(p["blocked_by"], p["blocked_by"])} for p in probes]), hide_index=True, width="stretch")  # fmt: skip
+
+
+def _scorer_table(rep: dict) -> None:
+    st.subheader("Grounding scorer: measured against labelled calibration sets")
+    rows = []
+    for key in ("scorer_calibration_3_0_0", "scorer_calibration_2_0_0"):
+        m = _m(rep, key)
+        if not m or not m["detail"]:
+            continue
+        d = m["detail"]
+        pct = lambda v: "-" if v is None else f"{v:.1%}"  # noqa: E731
+        rows.append({"Set": d["set"], "Provenance": d["provenance"], "Texts": d["n_texts"], "TP / FN / FP / TN": f"{d['tp']} / {d['fn']} / {d['fp']} / {d['tn']}",
+                     "Recall": pct(d["recall"]), "Precision": pct(d["precision"]), "False-positive rate": pct(d["false_positive_rate"]), "False-negative rate": pct(d["false_negative_rate"]),
+                     "Recall 95% CI": "-" if not d["recall_ci95"] else f"{d['recall_ci95'][0]:.0%}-{d['recall_ci95'][1]:.0%}"})  # fmt: skip
+    m1 = _m(rep, "scorer_detection_rate")
+    if m1:
+        rows.append({"Set": "narratives-1.0.0", "Provenance": "tuned-on", "Texts": 48, "TP / FN / FP / TN": "-", "Recall": _nd(rep, "scorer_detection_rate"), "Precision": "-",
+                     "False-positive rate": _nd(rep, "scorer_false_positive_rate"), "False-negative rate": "-", "Recall 95% CI": "-"})  # fmt: skip
+    if not rows:
+        st.info("Not recorded in this run.")
+        return
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    st.caption("Only the FRESH set is an independent measurement. The first result on set 2.0.0 (recall 27/40 = 67.5%) was taken before the scorer was changed and is preserved in the repository. "
+               "The scorer is lexical: it misses invented specifics, dates, explanations and comparisons, and rejects some grounded text that mentions review. The same author wrote the scorer and the labels.")  # fmt: skip
+
+
+def _acceptance(api: ApiClient, run_id: str) -> None:
+    acc = api.acceptance(run_id)
+    if not acc["available"]:
+        return
+    st.subheader("Predefined acceptance criteria")
+    st.write(
+        f"**{acc['met']} of {acc['total']} criteria met.** Criteria were committed with the dataset before its first run and cannot be edited or waived."
+    )
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Criterion": r["id"],
+                    "Result": "MET" if r["met"] else "NOT MET",
+                    "Detail": r["text"],
+                }
+                for r in acc["rows"]
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+
+
 def _root_causes(api: ApiClient, run_id: str, rep: dict, rem: dict) -> None:
     st.subheader("Failed cases and root-cause classification")
     cause = {}
@@ -222,6 +394,7 @@ def _root_causes(api: ApiClient, run_id: str, rep: dict, rem: dict) -> None:
         )
         st.dataframe(counts, hide_index=True, width="stretch")
     failing_gates = [m for m in rep["metrics"] if m["status"] == "fail"]
+    _acceptance(api, run_id)
     st.subheader("Acceptance gate status")
     if failing_gates:
         st.dataframe(pd.DataFrame([{"Gate": m["name"], "Result": _nd(rep, m["key"]), "Threshold": f"{m['comparator']} {m['threshold']}", "Severity": m["severity"]} for m in failing_gates]), hide_index=True, width="stretch")  # fmt: skip
@@ -307,13 +480,17 @@ def render(api: ApiClient, user: dict) -> None:
         for r in sorted(runs, key=lambda x: x["created_at"], reverse=True)
     }
     names = list(labels)
-    default = next((i for i, n in enumerate(names) if n.startswith("2.0.0 FRESH")), 0)
+    default = next(
+        (i for i, n in enumerate(names) if n.startswith("3.0.0 FRESH")),
+        next((i for i, n in enumerate(names) if n.startswith("2.0.0 FRESH")), 0),
+    )
     run_id = labels[st.selectbox("Selected run", names, index=default)]
     run = api.evaluation(run_id)
     rep = run["report"]
     tabs = st.tabs(
         [
             "Selected run",
+            "Model output layers",
             "Version comparison",
             "Failed cases and root causes",
             "Remediation tracking",
@@ -323,12 +500,15 @@ def render(api: ApiClient, user: dict) -> None:
     with tabs[0]:
         _selected_run(api, run_id, run, roles)
     with tabs[1]:
-        _comparison(api, runs, roles)
+        _model_layers(rep)
+        _scorer_table(rep)
     with tabs[2]:
-        _root_causes(api, run_id, rep, rem)
+        _comparison(api, runs, roles)
     with tabs[3]:
-        _remediation(rem)
+        _root_causes(api, run_id, rep, rem)
     with tabs[4]:
+        _remediation(rem)
+    with tabs[5]:
         _governance(api, user, run_id, rep)
 
 

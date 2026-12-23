@@ -100,6 +100,22 @@ def get_run(
     return _run_or_404(state, run_id)
 
 
+@router.get(
+    "/{run_id}/acceptance",
+    summary="Predefined acceptance criteria of the run's dataset, checked against this run",
+)
+def acceptance(
+    run_id: str,
+    _: AuthContext = Depends(require("eval:read")),
+    state: AppState = Depends(get_state),
+):
+    from loanflow.evaluation.acceptance import check_report
+
+    run = _run_or_404(state, run_id)
+    res = check_report(run["report"])
+    return {"available": res is not None, **(res or {})}
+
+
 @router.get("/{run_id}/export", summary="Reproducible JSON export with its SHA-256")
 def export_run(
     run_id: str,

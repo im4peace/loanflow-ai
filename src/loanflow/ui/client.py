@@ -222,3 +222,6 @@ class ApiClient:
 
     def remediation(self) -> dict:
         return self.get("/governance/remediation")
+
+    def acceptance(self, run_id: str) -> dict:
+        return self.get(f"/evaluations/{run_id}/acceptance")

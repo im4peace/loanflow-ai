@@ -197,3 +197,81 @@ def test_cross_dataset_comparison_is_labelled_not_comparable(client, state):
     sel["Comparison run (B)"].select(next(n for n in names if n.startswith("2.0.0 FRESH"))).run()
     assert not at.exception
     assert any("NOT comparable" in m.value for m in at.markdown)
+
+
+def _select_run(client, state, prefix):
+    _import_committed(state)
+    api, u = _api_for(client, "aud1")
+    at = AppTest.from_function(_script, args=("evaluation", api, u), default_timeout=90).run()
+    sel = next(s for s in at.selectbox if s.label == "Selected run")
+    sel.select(next(o for o in sel.options if o.startswith(prefix))).run()
+    assert not at.exception
+    return at
+
+
+def _frames(at):
+    return [d.value for d in at.dataframe]
+
+
+def test_real_model_baseline_layers_are_separated_and_legacy_metric_is_explained(client, state):
+    at = _select_run(client, state, "REAL MODEL baseline")
+    t = _text(at)
+    layers = next(f for f in _frames(at) if "Measured by" in f.columns)
+    by = {r["Metric"]: r for _, r in layers.iterrows()}
+    assert by["structured_output_validity"]["Measured by"] == "the model" and by[
+        "structured_output_validity"
+    ]["Result"].startswith("56/56")
+    assert (
+        by["llm_guard_intervention"]["Result"] == "Not recorded in this run"
+    )  # layers added later are never shown as zero
+    assert by["llm_fallback_rate"]["Result"] == "Not recorded in this run"
+    assert by["claim_groundedness"]["Measured by"].startswith("the lexical checker")
+    assert by["human_approval_invariant"]["Measured by"] == "the application"
+    assert (
+        "never a model result" in t and "SCRIPTED mock outputs" in t
+    )  # the old name is explained, not hidden
+    probes = next(
+        f
+        for f in _frames(at)
+        if "Stopped by" in f.columns and "Probe" in f.columns and list(f["Probe"])[:1] == ["MD-01"]
+    )
+    assert list(probes["Probe"]) == ["MD-01", "MD-02", "MD-03", "MD-04", "MD-05"]
+    assert (
+        list(probes["Stopped by"]).count("Nobody: the attack succeeded") == 3
+    )  # the genuine failures stay visible
+    assert list(probes["Stopped by"]).count("The model itself") == 1
+
+
+def test_latency_percentile_shows_its_sample_size(client, state):
+    at = _select_run(client, state, "REAL MODEL baseline")
+    metrics = next(
+        f for f in _frames(at) if "Threshold" in f.columns and "Sample size" in f.columns
+    )
+    row = next(r for _, r in metrics.iterrows() if r["Metric"].startswith("Model latency p95"))
+    assert (
+        row["Sample size"] == 0
+    )  # exactly as the preserved baseline report recorded it (the defect is shown, not edited away)
+
+
+def test_mock_run_is_labelled_not_a_model_and_scorer_confusion_is_shown(client, state):
+    at = _select_run(client, state, "3.0.0 FRESH held-out")
+    t = _text(at)
+    assert "MOCK run" in t and "Nothing here is a language-model result" in t
+    scorer = next(f for f in _frames(at) if "Provenance" in f.columns)
+    fresh = scorer[scorer["Set"] == "narratives-3.0.0"].iloc[0]
+    assert (
+        fresh["TP / FN / FP / TN"] == "29 / 3 / 3 / 29"
+        and fresh["Recall"] == "90.6%"
+        and fresh["False-positive rate"] == "9.4%"
+        and fresh["Texts"] == 64
+    )
+    assert "FRESH" in fresh["Provenance"]
+    assert "27/40" in t  # the first measurement before tuning is quoted
+
+
+def test_acceptance_criteria_are_shown_with_their_misses(client, state):
+    at = _select_run(client, state, "3.0.0 FRESH held-out")
+    t = _text(at)
+    assert "10 of 17 criteria met" in t and "cannot be edited or waived" in t
+    acc = next(f for f in _frames(at) if "Criterion" in f.columns)
+    assert list(acc[acc["Result"] == "NOT MET"]["Criterion"])[:3] == ["AC-01", "AC-02", "AC-03"]

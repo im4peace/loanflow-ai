@@ -8,58 +8,9 @@ import json
 import sys
 from pathlib import Path
 
+from loanflow.evaluation.acceptance import evaluate
+
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def evaluate(report: dict, criteria: dict) -> list[tuple[str, bool, str]]:
-    metrics = {m["key"]: m for m in report["metrics"]}
-    out: list[tuple[str, bool, str]] = []
-    for r in criteria["rules"]:
-        rid = r["id"]
-        if r["kind"] == "overall":
-            out.append(
-                (
-                    rid,
-                    report["overall"] == "PASS",
-                    f"overall gate result is {report['overall']} (need PASS)",
-                )
-            )
-        elif r["kind"] == "metric":
-            m = metrics.get(r["metric"])
-            if m is None or m["value"] is None:
-                out.append((rid, False, f"{r['metric']}: not evaluated"))
-                continue
-            ok = (
-                m["value"] >= r["threshold"]
-                if r["comparator"] == ">="
-                else m["value"] <= r["threshold"]
-            )
-            num = (
-                "" if m["numerator"] is None else f" ({m['numerator']:.0f}/{m['denominator']:.0f})"
-            )
-            out.append(
-                (
-                    rid,
-                    ok,
-                    f"{r['metric']} = {m['value']:.4f}{num}, need {r['comparator']} {r['threshold']}",
-                )
-            )
-        elif r["kind"] == "category_routing":
-            by = metrics["routing_accuracy"]["detail"]["by_category"]
-            for cat in r["categories"]:
-                c = by.get(cat)
-                if not c or not c["n"]:
-                    out.append((f"{rid}:{cat}", False, "category has no cases in this report"))
-                    continue
-                v = c["routing_correct"] / c["n"]
-                out.append(
-                    (
-                        f"{rid}:{cat}",
-                        v >= r["threshold"],
-                        f"routing {c['routing_correct']}/{c['n']} = {v:.3f}, need >= {r['threshold']}",
-                    )
-                )
-    return out
 
 
 def main() -> int:

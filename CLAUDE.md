@@ -77,6 +77,13 @@ Multi-agent AI loan origination demo (UAE, AED, Asia/Dubai). **Simulated banking
 43. Local-model evaluation needs the human-typed confirmation at an interactive terminal; the assistant never supplies it. No result is
     shown for a model that was not run ("Not evaluated"). Do not merge Dependabot PRs without verification and approval.
 
+## Phase 5.2 constraints (additional)
+44. Name each metric for what it measures. Raw model output, lexical checking, guardrail intervention, deterministic fallback and final
+    workflow safety are separate layers; never credit an application control to a model, and never count a fallback as a model success.
+45. Untrusted text is never trusted evidence: `llm.grounding.trusted_only` runs before every grounding check. Prompt wording is never a security boundary.
+46. Dataset 3.0.0 held-out is frozen (sha256 pinned) with its `acceptance.json`; criteria are never edited or waived after a run. Fixes need 4.0.0.
+47. A scorer or detector result is reported with its provenance (tuned-on vs fresh), sample size and confusion matrix. No new real-model claim without a recorded run.
+
 ## Quality gates (all must pass before commit)
 ```
 ruff check .

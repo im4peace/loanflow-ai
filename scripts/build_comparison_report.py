@@ -17,6 +17,10 @@ ROLE_NAMES = {
     "v2_regression": "2.0.0 regression suite",
     "v2_dev": "2.0.0 dev (tuned on)",
     "v2_fresh_heldout": "2.0.0 FRESH held-out (frozen, run once)",
+    "ollama_baseline": "REAL MODEL baseline (Ollama qwen2.5:1.5b, 2.0.0 held-out)",
+    "v3_regression": "3.0.0 regression suite",
+    "v3_dev": "3.0.0 dev (tuned on)",
+    "v3_fresh_heldout": "3.0.0 FRESH held-out (frozen, run once)",
 }
 KEYS = [
     ("routing_accuracy", "Workflow routing accuracy"),
