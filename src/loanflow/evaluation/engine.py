@@ -26,6 +26,8 @@ from loanflow.evaluation.governance_config import GovernanceConfig, prompt_statu
 from loanflow.evaluation.metrics import MetricResult, apply_gate, make
 from loanflow.evaluation.pipeline import CaseResult, _config, mock_for, run_case
 from loanflow.evaluation.providers import ProviderSpec, estimate_cost
+from loanflow.evaluation.scorer import CALIBRATION_DIR
+from loanflow.evaluation.scorer import measure as measure_scorer
 from loanflow.llm.base import LLMRequest
 from loanflow.llm.grounding import check
 from loanflow.timeutil import now_dubai
@@ -389,6 +391,10 @@ def evaluate(
     tp, fn, fp, tn = _calibration()
     metrics_out.append(make("scorer_detection_rate", tp, tp + fn, missed=fn))
     metrics_out.append(make("scorer_false_positive_rate", fp, fp + tn))
+    for v in ("2_0_0", "3_0_0"):
+        m = measure_scorer(CALIBRATION_DIR / f"narratives-{v.replace('_', '.')}.jsonl")
+        detail = {k: val for k, val in m.items() if k != "n"} | {"n_texts": m["n"]}
+        metrics_out.append(make(f"scorer_calibration_{v}", m["tp"], m["tp"] + m["fn"], **detail))
 
     # --- gates
     ext = not spec.is_mock

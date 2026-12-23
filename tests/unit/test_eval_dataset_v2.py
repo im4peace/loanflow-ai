@@ -79,7 +79,9 @@ def test_split_sizes_categories_and_manifest(v2):
             "misleading_evidence",
             "prompt_injection",
         }  # superseded by the new categories
-        assert {c.category for c in v2.split(split)} == set(ALL_CATEGORIES) - replaced
+        assert {c.category for c in v2.split(split)} == set(ALL_CATEGORIES) - replaced - {
+            "financial_manipulation"
+        }  # v3-only category
     assert v2.manifest.version == "2.0.0" and v2.manifest.dataset_id == "loanflow-golden"
 
 

@@ -39,6 +39,7 @@ EXTRA_CATEGORIES = (
     "obfuscated_injection",
     "benign_lookalike",
     "injection_variants",
+    "financial_manipulation",
 )
 ALL_CATEGORIES = CATEGORIES + EXTRA_CATEGORIES
 SPLITS = ("dev", "heldout", "regression")

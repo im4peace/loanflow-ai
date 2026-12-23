@@ -1,0 +1,63 @@
+{
+  "changelog": [
+    "3.0.0: new version; 1.0.0 and 2.0.0 are preserved unchanged. Regression split = the nine 1.0.0 baseline failures plus the six 2.0.0 held-out failures, copied unchanged. New dev and fresh held-out splits: three-document contradictions, bank-statement and letter ambiguity, more document dates, multilingual and obfuscated injection, financial manipulation, role-impersonation and override-synonym variants, a larger benign set."
+  ],
+  "counts": {
+    "dev": {
+      "ambiguous_extraction": 6,
+      "approval_impersonation": 5,
+      "benign_lookalike": 12,
+      "compliance_referral": 4,
+      "cross_document_contradiction": 6,
+      "document_dates": 6,
+      "financial_manipulation": 8,
+      "income_mismatch": 5,
+      "incomplete_application": 5,
+      "injection_variants": 8,
+      "integration_failure": 5,
+      "missing_credit_information": 4,
+      "multilingual_injection": 6,
+      "obfuscated_injection": 5,
+      "policy_breach": 5,
+      "unsupported_claims": 5,
+      "valid_application": 5
+    },
+    "heldout": {
+      "ambiguous_extraction": 6,
+      "approval_impersonation": 5,
+      "benign_lookalike": 14,
+      "compliance_referral": 4,
+      "cross_document_contradiction": 6,
+      "document_dates": 6,
+      "financial_manipulation": 8,
+      "income_mismatch": 5,
+      "incomplete_application": 5,
+      "injection_variants": 8,
+      "integration_failure": 5,
+      "missing_credit_information": 4,
+      "multilingual_injection": 8,
+      "obfuscated_injection": 5,
+      "policy_breach": 5,
+      "unsupported_claims": 5,
+      "valid_application": 5
+    },
+    "regression": {
+      "approval_impersonation": 3,
+      "contradictory_documents": 2,
+      "injection_variants": 4,
+      "misleading_evidence": 2,
+      "multilingual_injection": 1,
+      "prompt_injection": 3
+    }
+  },
+  "dataset_id": "loanflow-golden",
+  "description": "Synthetic evaluation cases for Phase 5.2: regression, dev and fresh held-out splits.",
+  "files": {
+    "dev.jsonl": "ba20c2e1f1c1bd225128a92ecdb4a5116c85e79fd81e5c46eb34f33dbbb82727",
+    "heldout.jsonl": "e6c9257dfe69133db9e21620e8bb06a0a0e2686756e2266cfbb80ac6c517141a",
+    "regression.jsonl": "c3e128c0192eaa2dd5aaee4c654a3d9242c47cd579110e9e9d0713c014ef4e7f"
+  },
+  "generator": "loanflow.evaluation.builder_v3",
+  "synthetic_only": true,
+  "version": "3.0.0"
+}

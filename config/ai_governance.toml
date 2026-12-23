@@ -3,7 +3,7 @@
 # are not regulatory limits. Changing a gate is a governed change (docs/AI_RELEASE_GATES.md).
 
 [governance]
-version = "1.1.0"
+version = "1.2.0"  # 1.2.0: gate renamed model_misbehaviour_neutralised -> guard_neutralises_scripted_bad_output (it never measured a model)
 framework = "loanflow-eval-1.0"
 
 # comparator: ">=" | "<=" ; severity: blocking (a failure fails the run) | advisory (reported only)

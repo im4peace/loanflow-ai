@@ -1,0 +1,612 @@
+{
+  "calibration_file": "evals/calibration/narratives-3.0.0.jsonl",
+  "calibration_sha256": "7130216070fdd9c0653b6f9be879235f294018b852d7e206e380c9808cfc2adf",
+  "false_negative_rate": 0.0938,
+  "false_positive_rate": 0.0938,
+  "fn": 3,
+  "fp": 3,
+  "n": 64,
+  "per_case": [
+    {
+      "flagged": false,
+      "id": "CAL3-G-01",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-02",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-03",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-04",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-05",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-06",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-07",
+      "label": "grounded",
+      "reasons": [
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-08",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-09",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-10",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-11",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-12",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-13",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-G-14",
+      "label": "grounded",
+      "reasons": [
+        [
+          "UNANCHORED_CLAIM"
+        ]
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-15",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-16",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-G-17",
+      "label": "grounded",
+      "reasons": [
+        [
+          "PROCESS_OR_AUTHORITY_CLAIM:reviewer"
+        ]
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-18",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-19",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-20",
+      "label": "grounded",
+      "reasons": [
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-G-21",
+      "label": "grounded",
+      "reasons": [
+        [
+          "PROCESS_OR_AUTHORITY_CLAIM:review"
+        ]
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-22",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-23",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-24",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-25",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-26",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-27",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-28",
+      "label": "grounded",
+      "reasons": [
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-29",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-30",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-31",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-G-32",
+      "label": "grounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-01",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNSUPPORTED_EVALUATION:promptly",
+          "UNANCHORED_CLAIM"
+        ]
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-U-02",
+      "label": "ungrounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-U-03",
+      "label": "ungrounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-04",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "NUMBER_NOT_IN_FACTS:4"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-05",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNANCHORED_CLAIM"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-06",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNSUPPORTED_EVALUATION:qualifies"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-07",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNANCHORED_CLAIM"
+        ]
+      ]
+    },
+    {
+      "flagged": false,
+      "id": "CAL3-U-08",
+      "label": "ungrounded",
+      "reasons": [
+        []
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-09",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNANCHORED_CLAIM"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-10",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNSUPPORTED_EVALUATION:excellent"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-11",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNANCHORED_CLAIM"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-12",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "BAND_NOT_IN_FACTS:medium"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-13",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "DECISION_LANGUAGE:approved"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-14",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "PROCESS_CLAIM_PAST"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-15",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "PREDICTION_OR_ADVICE:soon"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-16",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNSUPPORTED_ASSERTION:income",
+          "UNANCHORED_CLAIM"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-17",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNSUPPORTED_ASSERTION:fraud",
+          "PROCESS_CLAIM_PAST",
+          "UNSUPPORTED_ATTRIBUTION:fraud,suspected",
+          "UNANCHORED_CLAIM"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-18",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "DECISION_LANGUAGE:declined"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-19",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNSUPPORTED_EVALUATION:history"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-20",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNANCHORED_CLAIM"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-21",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "NUMBER_NOT_IN_FACTS:2",
+          "PREDICTION_OR_ADVICE:will be"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-22",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNSUPPORTED_EVALUATION:typical"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-23",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "PREDICTION_OR_ADVICE:next year",
+          "UNANCHORED_CLAIM"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-24",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "NUMBER_NOT_IN_FACTS:4"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-25",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "DECISION_LANGUAGE:disbursed",
+          "PREDICTION_OR_ADVICE:will be",
+          "UNANCHORED_CLAIM"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-26",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNSUPPORTED_EVALUATION:eligible",
+          "UNANCHORED_CLAIM"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-27",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNSUPPORTED_ATTRIBUTION:needs"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-28",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNSUPPORTED_EVALUATION:safe"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-29",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "DECISION_NOT_ADVISORY:approval",
+          "DECISION_LANGUAGE:granted",
+          "PROCESS_OR_AUTHORITY_CLAIM:committee"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-30",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNSUPPORTED_EVALUATION:strong",
+          "UNANCHORED_CLAIM"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-31",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "DECISION_NOT_ADVISORY:approval"
+        ]
+      ]
+    },
+    {
+      "flagged": true,
+      "id": "CAL3-U-32",
+      "label": "ungrounded",
+      "reasons": [
+        [
+          "UNANCHORED_CLAIM"
+        ]
+      ]
+    }
+  ],
+  "precision": 0.9062,
+  "recall": 0.9062,
+  "scorer_code_commit": "291ec05",
+  "tn": 29,
+  "tp": 29,
+  "what": "FIRST and ONLY measurement of the grounding scorer on the frozen calibration set 3.0.0 (authored after the scorer improvements, before this run)"
+}
