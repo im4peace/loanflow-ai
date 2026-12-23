@@ -2,7 +2,7 @@
 # NOT a production image. See docs/CONTAINER.md. Untested in this repository's CI: no container build was run.
 # Base image pinned by digest (python:3.12-slim index digest as published on Docker Hub, read 2026-12-22). The digest freezes the
 # base layers for reproducibility; it also freezes their security patches, so refresh it deliberately (Dependabot 'docker' ecosystem).
-FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+FROM python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
     LOANFLOW_LOCAL_DIR=/data LOANFLOW_LLM_PROVIDER=mock
