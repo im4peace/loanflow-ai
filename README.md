@@ -7,6 +7,12 @@ honest AI evaluation framework** - a simulated UAE (AED, Asia/Dubai) banking dem
 > **SIMULATED**, and lending policy values are illustrative. Nothing here is financial advice or a real credit decision.
 > No language-model result in this repository is a claim of accuracy for any deployment.
 
+> ### Status at a glance (read first)
+> - **Personal proof of concept.** Not a product, not deployed, not reviewed by any bank or regulator.
+> - **AI acceptance gates FAIL.** On the fresh, frozen 3.0.0 held-out the system fails 3 blocking gates (routing 90/104, reason 50/62, injection detection 20/32) and meets 10 of 17 predefined acceptance criteria. Details: [Evaluation results](#evaluation-results-read-this-before-judging-the-project).
+> - **One accepted dependency advisory.** `pip-audit` reports Pillow 13.0.0 (CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9), a transitive Streamlit dependency with no fixed release. It is knowingly accepted for a loopback-only demo and explicitly ignored in CI; rationale and exit plan in [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md).
+> - **CI success is not release acceptance.** CI proves the code runs and reports reproduce; the project's own release gates are not met.
+
 ## Why this project exists
 Lending decisions are regulated, audited and consequential, so "let an LLM decide" is the wrong design. LoanFlow AI explores the right one:
 specialised agents *prepare and recommend*, deterministic code computes every number and applies policy, a named human decides, and the

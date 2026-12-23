@@ -1,6 +1,6 @@
 # Portfolio release checklist
 
-State at 2026-12-23. Visibility: **private** until the owner confirms. Nothing is deployed.
+State at 2026-12-23. Visibility: **private** until the owner confirms. Remote has no tags, releases, Actions artifacts, secrets, variables, deployments, webhooks, deploy keys, issues or forks; 3 open Dependabot PRs. Nothing is deployed.
 
 ## Verified locally
 - [x] Core suite 974 passed, branch coverage 97.72% (gate 95%); browser e2e 6 passed; ruff check and format clean.
@@ -13,7 +13,8 @@ State at 2026-12-23. Visibility: **private** until the owner confirms. Nothing i
 ## Residual risks to accept (or fix) before going public
 - [ ] **Pillow 13.0.0 advisory** (transitive via Streamlit, no fixed release): accepted exception in `docs/DEPENDENCIES.md`, ignored explicitly in CI.
 - [ ] **The project's own release gates fail** (fresh 3.0.0 held-out: 3 gates, 10/17 acceptance criteria). The README says so; it is not presented as production-ready.
-- [ ] Remote CI has not run on the Phase 5.2 commits (earlier remote run failed only on a Playwright collection issue that is fixed locally). Do not claim CI success until it runs.
+- [x] Remote CI passed on `6eea0fc` (run 51338894103: dependency-audit, browser-e2e, test 3.11/3.12/3.13 all success). CI success is a reproducibility check, not release acceptance.
+- [ ] Dependabot PR runs show failing `test` jobs because their branches predate the CI fix (`ee9c13e`); they are unmerged and need a rebase and review before any merge.
 - [ ] Two Dependabot PRs (actions/checkout 7, actions/setup-python 7) and a Docker base-image branch exist on the remote; resolve only after compatibility checks.
 - [ ] Container config untested (Docker unavailable).
 - [ ] Remote branches other than `main` (dependabot) are public once the repo is public; the local backup branch, backup tag and bundle must never be pushed.
