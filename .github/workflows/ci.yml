@@ -42,8 +42,8 @@ jobs:
         run: ruff check .
       - name: Format check
         run: ruff format --check .
-      - name: Tests with coverage gate (fails below 95%)
-        run: pytest -q --cov=loanflow --cov-report=term-missing
+      - name: Core tests with coverage gate (fails below 95%; browser tests run in the browser-e2e job)
+        run: pytest -q --ignore=tests/e2e --cov=loanflow --cov-report=term-missing
       - name: Secret scan
         run: python scripts/scan_secrets.py
       - name: Offline end-to-end demo and scenarios

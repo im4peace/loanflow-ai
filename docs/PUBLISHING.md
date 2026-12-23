@@ -3,7 +3,7 @@
 Nothing has been pushed. There is no remote yet. **Ask the maintainer before the first push.**
 
 ## Pre-flight checklist (done for Phase 4 – re-run before every push)
-* `git status` clean; `ruff check . && ruff format --check .`; `pytest -q --cov=loanflow`; `python scripts/scan_secrets.py`.
+* `git status` clean; `ruff check . && ruff format --check .`; `pytest -q --ignore=tests/e2e --cov=loanflow` and `pytest tests/e2e -q`; `python scripts/scan_secrets.py`.
 * History scan: every blob of every commit was scanned with the `loanflow.secretscan` patterns (0 hits at the time of Phase 4 start).
   Re-run `python scripts/scan_secrets.py` plus a history walk if more commits were added.
 * Synthetic-only data: the sole PII-shaped string in history is a deliberately fake ID used as a negative test fixture.

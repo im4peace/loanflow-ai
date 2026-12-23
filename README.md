@@ -117,7 +117,8 @@ The servers refuse a non-loopback bind. Do not expose a writable demo instance p
 ## Verify
 ```bash
 ruff check . && ruff format --check .
-pytest -q --cov=loanflow     # 95% branch-coverage gate (core, workflow, auth, API; UI reported separately)
+pytest -q --ignore=tests/e2e --cov=loanflow     # 95% branch-coverage gate (core, workflow, auth, API; UI reported separately)
+pytest tests/e2e -q                               # browser e2e (needs the e2e extra and Chrome)
 python scripts/run_demo.py    # one synthetic application end to end, offline
 python scripts/run_scenarios.py --trace   # ten synthetic scenarios with execution traces
 python scripts/scan_secrets.py            # secret-pattern scan

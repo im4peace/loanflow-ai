@@ -81,7 +81,8 @@ Multi-agent AI loan origination demo (UAE, AED, Asia/Dubai). **Simulated banking
 ```
 ruff check .
 ruff format --check .
-pytest -q --cov=loanflow   # fails under 95% branch coverage
+pytest -q --ignore=tests/e2e --cov=loanflow --cov-report=term-missing   # core; fails under 95% branch coverage
+pytest tests/e2e -q   # browser e2e: needs the e2e extra (requirements-e2e.lock) + Chrome; separate CI job
 python scripts/run_demo.py  # offline end-to-end smoke run
 python scripts/run_scenarios.py  # 10 synthetic scenarios (exit 1 if any deviates)
 python scripts/scan_secrets.py   # secret-pattern scan
