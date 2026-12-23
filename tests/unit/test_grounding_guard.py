@@ -60,7 +60,9 @@ def test_calibration_set_is_measured_not_assumed():
     bad = [r for r in rows if r["label"] == "ungrounded"]
     assert len(grounded) == 24 and len(bad) == 24
     assert not any(flagged[r["id"]] for r in grounded)  # no false positives on grounded text
-    assert sum(flagged[r["id"]] for r in bad) == 19  # known blind spots are documented, not hidden
+    # Phase 5.2: the guard was strengthened AFTER these cases were seen, so this set is now tuned-on (24/24). The independent
+    # measurement is the frozen set evals/calibration/narratives-2.0.0.jsonl (tests/unit/test_calibration_v2.py).
+    assert sum(flagged[r["id"]] for r in bad) == 24
 
 
 def _client(provider):

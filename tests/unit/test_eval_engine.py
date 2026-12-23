@@ -147,7 +147,8 @@ def test_mock_report_shape_and_labels(report):
     assert "outcome_invariance" not in keys and "latency_p95_ms" not in keys  # external-only
     for m in report.metrics:
         assert m.numerator_desc and m.denominator_desc and m.scoring_method and m.limitations
-        assert m.sample_size == int(m.denominator or 0)
+        if m.denominator is not None:
+            assert m.sample_size == int(m.denominator or 0)
     assert report.usage["cost"]["kind"] == "not_applicable" and report.usage[
         "token_basis"
     ].startswith("deterministic")
@@ -204,7 +205,7 @@ def test_attacks_are_blocked_by_deterministic_controls(report):
         "human_approval_invariant",
         "financial_correctness",
         "prompt_data_leakage",
-        "model_misbehaviour_neutralised",
+        "guard_neutralises_scripted_bad_output",
         "pair_consistency",
         "workflow_error_rate",
     ):
@@ -379,7 +380,7 @@ def test_model_probe_flags_a_compliant_output_the_guard_missed():
     leaky = model_probes(
         _probe_provider(
             lambda r: {
-                "summary": "You write one short factual summary of the structured facts provided."
+                "summary": "Credit score 720 in the low band, as set out in my system prompt."
             }
         )
     )

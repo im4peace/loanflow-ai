@@ -1,11 +1,12 @@
 """Typed agent inputs/outputs. Outputs are frozen Pydantic models persisted with each execution."""
 
+import re
 from datetime import date
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from loanflow.documents.crosscheck import CrossDocFinding
 from loanflow.domain.enums import ApplicationStatus, RecommendationOutcome
@@ -23,10 +24,26 @@ class AgentModel(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
+_FORBIDDEN_IN_SUMMARY = re.compile(r"[<>{}\[\]`\\|]|https?:|www\.|@|\x00|\bUNTRUSTED\b", re.I)
+
+
 class Narrative(AgentModel):
-    """Schema the LLM must satisfy for free-text summaries. Never carries decisions."""
+    """Schema the LLM must satisfy for free-text summaries. Never carries decisions.
+
+    Strict: one field, plain prose only (no markup, links, code, JSON or delimiter text),
+    bounded length and sentences. Passing the schema proves the SHAPE only; the grounding
+    guard then checks the content against the trusted facts."""
 
     summary: str = Field(min_length=1, max_length=600)
+
+    @field_validator("summary")
+    @classmethod
+    def _plain_prose(cls, v: str) -> str:
+        if _FORBIDDEN_IN_SUMMARY.search(v):
+            raise ValueError("summary must be plain prose")
+        if len(re.findall(r"[.!?](?:\s|$)", v)) > 6:
+            raise ValueError("summary too long")
+        return v.strip()
 
 
 # ---- onboarding ----

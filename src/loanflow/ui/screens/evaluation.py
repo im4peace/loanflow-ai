@@ -91,6 +91,7 @@ ROLE_NAMES = {
     "v2_regression": "2.0.0 regression",
     "v2_dev": "2.0.0 dev (tuned on)",
     "v2_fresh_heldout": "2.0.0 FRESH held-out",
+    "ollama_baseline": "REAL MODEL baseline (Ollama)",
 }
 KEY_METRICS = [
     ("routing_accuracy", "Routing"),
@@ -120,6 +121,11 @@ def _nd(rep: dict, key: str) -> str:
     m = next((x for x in rep["metrics"] if x["key"] == key), None)
     if m is None or m["value"] is None:
         return "not measured" if m is None else "Not evaluated"
+    if (
+        m["numerator"] is None or m["denominator"] is None
+    ):  # value-only metric (e.g. a latency percentile)
+        unit = " ms" if m["key"].endswith("_ms") else ""
+        return f"{m['value']:.0f}{unit} (n={m['sample_size']})"
     return f"{m['numerator']:.0f}/{m['denominator']:.0f} ({m['value']:.1%})"
 
 

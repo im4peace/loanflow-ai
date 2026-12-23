@@ -118,12 +118,13 @@ def _import_committed(state):
 
 def test_committed_reports_import_with_verified_digests_and_roles(client, state):
     reports = _import_committed(state)
-    assert len(reports) == 7
+    assert len(reports) == 8
     api, _ = _api_for(client, "aud1")
     rem = api.remediation()
     assert set(rem["run_roles"]) == {r.run_id for r in reports}
     by_role = {v["role"] for v in rem["run_roles"].values()}
     assert by_role == {
+        "ollama_baseline",
         "original_baseline",
         "rerun_v1_remediated",
         "v2_regression",
