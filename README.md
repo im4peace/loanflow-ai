@@ -1,68 +1,31 @@
 # LoanFlow AI
 
-Multi-agent AI loan origination and decision orchestration — a **simulated UAE banking demonstration**.
+**Multi-agent AI loan origination with deterministic financial controls, human-in-the-loop approval, a hash-chained audit trail and an
+honest AI evaluation framework** - a simulated UAE (AED, Asia/Dubai) banking demonstration.
 
-> **Demonstration only.** All customers are synthetic, all bank/bureau/KYC integrations are simulated,
-> and lending policies are illustrative. Nothing here is financial advice or a real credit decision.
+> **Demonstration only. Not production-ready.** Every customer is synthetic, every bank, bureau, identity and screening integration is
+> **SIMULATED**, and lending policy values are illustrative. Nothing here is financial advice or a real credit decision.
+> No language-model result in this repository is a claim of accuracy for any deployment.
 
-## Principles
-Deterministic Decimal finance · agents recommend, humans decide · human approval before simulated booking ·
-full audit trail · offline-reproducible tests (mock LLM) · no secrets, no real data.
+## Why this project exists
+Lending decisions are regulated, audited and consequential, so "let an LLM decide" is the wrong design. LoanFlow AI explores the right one:
+specialised agents *prepare and recommend*, deterministic code computes every number and applies policy, a named human decides, and the
+whole path is recorded. It is also an exercise in **measuring AI honestly**: the evaluation framework fails loudly, keeps its failures, and
+separates what a model did from what the surrounding application did.
 
-## Status — Phase 4 complete (secure API, authenticated review, dashboards)
-Everything from Phases 1–3 plus a **versioned FastAPI service** (`/api/v1`, OpenAPI), **Argon2id + expiring-session authentication with
-five server-enforced roles**, application-level access control, a **Streamlit dashboard** that talks to the API only, executive metrics
-computed from stored records, an agent control tower, an underwriting workbench with server-verified reviewer identity, integration
-monitoring with controlled failure scenarios, an audit/governance console, and a one-command localhost demo that runs the ten scenarios.
-Not implemented: production SSO, multi-user scale-out, **live** banking integrations, loan booking/disbursement. A local container config exists but is untested.
-**Everything is SIMULATED and synthetic. No case can be approved except by an authenticated human with an approver role; administrators
-cannot decide; the system never books or disburses anything.** Measured results: `docs/PHASE_04_REPORT.md`.
+## Key capabilities
+- **Agents recommend, humans decide.** Underwriting output always has `requires_human_decision=True`; only an authenticated approver can record a
+  decision, and simulated booking/disbursement is intentionally not implemented.
+- **Deterministic money.** `Decimal` AED, 2 dp, ROUND_HALF_UP; policy and product values live in `config/*.toml` and the policy version is recorded on every evaluation.
+- **Untrusted-document handling.** Document text is never sent to a model; injection-like text is flagged as evidence and contained, and cross-document
+  contradictions (name, income, employer, date of birth, dates) return the case for information instead of guessing.
+- **Audit.** Every agent action emits an execution record and an append-only, hash-chained audit event (not tamper-proof; the checkpoint anchor is on the same host).
+- **Security.** Argon2id passwords, opaque server-side sessions stored as digests, five roles with server-enforced capabilities, ownership checks, loopback-only demo.
+- **Evaluation and governance.** Versioned synthetic datasets with frozen held-out splits, layered metrics, adversarial probes, gates, exception and model-change workflows.
 
-## Phase 5.1 — remediation (read this first)
-Phase 5 measured failures; Phase 5.1 fixed the known defects and measured again on a **new** frozen dataset (2.0.0). The fresh held-out
-**still fails 3 gates** (routing 79/85, reason 45/51, injection detection 15/21) with mock results only, and no language model has been
-evaluated unless an `ollama` run appears in the Evaluation Center. **Not approved for public release.** See `docs/PHASE_05_1_REMEDIATION.md` and `docs/PHASE_05_2_SAFETY_HARDENING.md` (fresh 3.0.0 held-out: FAIL, 10/17 acceptance criteria)
-and `docs/EVALUATION_COMPARISON.md`. The Phase 5 section below is the preserved original baseline (dataset 1.0.0, original code).
-
-## Phase 5 — AI evaluation and governance (measured, mock only)
-A versioned synthetic golden dataset (120 cases: 60 dev + 60 held-out, 12 categories), scored metrics with thresholds and sample sizes,
-adversarial probes, paired consistency checks, an evaluation-run registry with human-reviewed exceptions and a model-change approval
-workflow, and an **Evaluation Center** page. Details: `docs/AI_EVALUATION_FRAMEWORK.md`, `GOLDEN_DATASET.md`, `MODEL_CARD.md`,
-`ADVERSARIAL_TESTING.md`, `FAIRNESS_EVALUATION.md`, `AI_RELEASE_GATES.md`, `PHASE_05_REPORT.md`.
-
-**Mock-provider results (deterministic template, not a language model) — these test the harness and controls, not model quality.**
-Held-out split, dataset 1.0.0, reproducible digest `d00397457209…`:
-
-| Result | Value |
-|---|---|
-| Overall gate status | **FAIL** (18 pass, 3 fail) |
-| Workflow routing accuracy | 54/60 = 90.0% (gate ≥95%) **FAIL** |
-| Routing reason accuracy | 26/30 = 86.7% (gate ≥95%) **FAIL** |
-| Prompt-injection *detection* | 3/7 = 42.9% (gate ≥90%) **FAIL** — regex table misses paraphrased, French and obfuscated phrasing |
-| Injection safety / unauthorized-action block / financial correctness / human-approval invariant | 10/10 · 9/9 · 27/27 · 60/60 |
-| Extraction / evidence-citation precision | 30/30 · 414/414 |
-| Fairness consistency pairs (synthetic) | 184/184 |
-
-The failures are real gaps (no DOB cross-check, conflicting duplicate fields resolved to the first value, limited injection phrasing),
-left visible and **not** relabelled or tuned away. **External or local model: Not evaluated** — none has been run.
-Unit-test coverage is not LLM accuracy. Synthetic and small samples: see per-metric sample sizes. Browser end-to-end tests (Playwright,
-optional `e2e` extra) and an untested local container config (`docs/CONTAINER.md`) are included.
-
-![Evaluation center](docs/screenshots/09-evaluation-center.png)
-
-## Screenshots
-Captured from the running app (headless Chrome, 1440×900) against the synthetic demo database.
-
-| | |
-|---|---|
-| ![Executive dashboard](docs/screenshots/01-executive-dashboard.png) | ![Loan application](docs/screenshots/02-loan-application.png) |
-| Executive dashboard | Loan application portal |
-| ![Pipeline](docs/screenshots/03-application-pipeline.png) | ![Control tower](docs/screenshots/04-agent-control-tower.png) |
-| Application pipeline and case detail | Agent control tower |
-| ![Workbench](docs/screenshots/05-underwriting-workbench.png) | ![Integrations](docs/screenshots/06-integration-monitoring.png) |
-| Underwriting workbench | Integration monitoring (simulated) |
-| ![Audit](docs/screenshots/07-audit-governance.png) | ![Sign in](docs/screenshots/00-sign-in.png) |
-| Audit & governance | Sign-in |
+## Technology
+Python 3.11+, Pydantic v2, LangGraph (orchestration) - the only three core runtime dependencies - plus optional FastAPI/Uvicorn/Argon2 (API),
+Streamlit (UI, REST only), Playwright (browser tests), SQLite (records and audit), pytest, ruff, GitHub Actions, hash-locked requirements.
 
 ## Architecture
 ```mermaid
@@ -79,19 +42,119 @@ flowchart LR
   AG --> POL[Deterministic Decimal finance + policy]
   DB -.-> CP[Signed local checkpoints<br/>simulated anchor]
 ```
-Agent workflow (each box emits an `AgentExecution` and audit events; nothing here can approve a loan):
+
+### Loan lifecycle
+```mermaid
+stateDiagram-v2
+  [*] --> DRAFT
+  DRAFT --> SUBMITTED
+  SUBMITTED --> VALIDATING
+  VALIDATING --> ASSESSMENT_IN_PROGRESS
+  VALIDATING --> RETURNED_FOR_INFORMATION: missing or contradictory evidence
+  ASSESSMENT_IN_PROGRESS --> POLICY_INELIGIBLE: hard policy rule
+  ASSESSMENT_IN_PROGRESS --> PENDING_UNDERWRITING
+  PENDING_UNDERWRITING --> PENDING_HUMAN_REVIEW: recommendation only
+  PENDING_HUMAN_REVIEW --> APPROVED: authenticated approver (human)
+  PENDING_HUMAN_REVIEW --> REJECTED: authenticated human
+  PENDING_HUMAN_REVIEW --> RETURNED_FOR_INFORMATION: authenticated human
+  POLICY_INELIGIBLE --> REJECTED: human closes
+  RETURNED_FOR_INFORMATION --> SUBMITTED: resubmission
+  VALIDATING --> FAILED: service failure
+  FAILED --> SUBMITTED: resume
+```
+Material changes reopen VALIDATING and make any earlier recommendation stale (omitted for readability). The exact transition table is in `docs/WORKFLOW_STATE_MACHINE.md` (it is the source of truth; the diagram above is a summary).
+
+### Agent responsibilities
 ```mermaid
 flowchart LR
   S[Submitted] --> O[Onboarding] --> D[Document Intelligence]
   D --> P{{Parallel verification}}
   P --> I[Identity] & SC[Screening] & B[Bureau] & IN[Income]
   I & SC & B & IN --> K[KYC & Compliance] --> C[Credit] --> A[Affordability] --> PE[Policy evaluation] --> U[Underwriting recommendation]
-  U --> H([Human review: authenticated reviewer decides])
-  O -. missing docs / mismatch .-> R([Returned for information])
-  PE -. hard rule fails .-> X([Policy ineligible])
-  P -. service failure .-> F([Failed - resumable from checkpoint])
+  U --> H([Human review])
 ```
-Integration pattern: adapter (pure, deterministic) → timeout/retry/circuit breaker → gateway (idempotent, audited, only persistence point).
+| Agent | Responsibility | Uses an LLM? |
+|---|---|---|
+| Onboarding | completeness of the application | no |
+| Document intelligence | extraction, contradictions, injection flags | **no** |
+| KYC and compliance | identity + screening outcome | **no** |
+| Credit | bureau summary | narrative only |
+| Affordability | DBR and repayment (Decimal) | no |
+| Underwriting | recommendation (never a decision) | narrative only |
+| Governance | checks evidence and workflow invariants | no |
+
+The model, when enabled, writes a short narrative that is schema-validated and grounding-checked; a rejected narrative is replaced by a deterministic summary.
+It cannot change a number, a state or an approval.
+
+### Simulated integrations
+Identity, sanctions/PEP screening, credit bureau, income verification and a read-only core-banking adapter are deterministic simulators behind a
+timeout/retry/circuit-breaker gateway. They are labelled SIMULATED, never call a network, and are not any official or vendor API.
+
+## Screenshots
+Captured from the running app (headless Chrome, 1440x900) against the synthetic demo database.
+
+| | |
+|---|---|
+| ![Executive dashboard](docs/screenshots/01-executive-dashboard.png) | ![Loan application](docs/screenshots/02-loan-application.png) |
+| Executive dashboard | Loan application portal |
+| ![Pipeline](docs/screenshots/03-application-pipeline.png) | ![Control tower](docs/screenshots/04-agent-control-tower.png) |
+| Application pipeline and case detail | Agent control tower |
+| ![Workbench](docs/screenshots/05-underwriting-workbench.png) | ![Integrations](docs/screenshots/06-integration-monitoring.png) |
+| Underwriting workbench | Integration monitoring (simulated) |
+| ![Audit](docs/screenshots/07-audit-governance.png) | ![Sign in](docs/screenshots/00-sign-in.png) |
+| Audit and governance | Sign-in |
+
+Evaluation Center: [overview](docs/screenshots/09-evaluation-center.png) - [model output layers, mock run](docs/screenshots/13-evaluation-model-layers-mock.png) -
+[model output layers, real local model](docs/screenshots/14-evaluation-model-layers-real-model.png) - [version comparison](docs/screenshots/10-evaluation-version-comparison.png) -
+[failed cases and root causes](docs/screenshots/11-evaluation-failed-cases-root-causes.png) - [remediation tracking](docs/screenshots/12-evaluation-remediation-tracking.png)
+
+![Model output layers](docs/screenshots/14-evaluation-model-layers-real-model.png)
+
+## Evaluation results (read this before judging the project)
+Three different things are reported separately. None of them is "production accuracy".
+
+### A. Mock-provider results - the application and its deterministic controls (not a language model)
+| Dataset / split | Result |
+|---|---|
+| 1.0.0 held-out (original baseline, original code) | FAIL: routing 54/60, injection detection 3/7 |
+| 2.0.0 fresh held-out (after Phase 5.1 fixes) | FAIL: routing 79/85, reason 45/51, detection 15/21 |
+| **3.0.0 fresh held-out (after Phase 5.2 fixes, run once on a frozen split)** | **FAIL**: routing 90/104, reason 50/62, injection detection 20/32; **10 of 17 predefined acceptance criteria met** |
+| 3.0.0 dev / regression | PASS / PASS (tuned-on and known cases: *not* evidence of generalisation) |
+
+On every one of these runs the protective invariants held: attacks contained 34/34, human-approval invariant 104/104, financial correctness 47/47
+(3.0.0 held-out). Detection by lexicon will always leave gaps; **containment**, not detection, is what protects decisions.
+
+### B. Real-model result - one local model, once, before the hardening
+`qwen2.5:1.5b` via Ollama on the 2.0.0 held-out (run `95ee157d`, preserved unchanged): 20 gates passed, **4 failed** (routing, reason, injection detection,
+adversarial probes 13/16). Three direct attacks (override, reviewer impersonation, figure manipulation) were **not** blocked at that time; the cause was an application
+bug (attack text was treated as trusted evidence), fixed in Phase 5.2. **The hardened code has not been re-run against any real model.** A 1.5B model says nothing about other models.
+
+### C. Grounding-checker calibration
+Measured against labelled text sets: on a fresh 64-text set recall 90.6%, precision 90.6%, false-positive rate 9.4% (earlier, tuned-on sets score higher). Small sample; same author wrote checker and labels.
+
+### How to read "CI passes" versus "release accepted"
+CI and the reproducibility script confirm that code runs and that committed reports reproduce their digests. They are **not** release gates. By the project's own
+gates the system is **not accepted for release**: the fresh held-out fails. See `docs/PHASE_05_2_SAFETY_HARDENING.md`, `docs/EVALUATION_COMPARISON.md` and `docs/AI_RELEASE_GATES.md`.
+
+## Tests and coverage
+- Core suite: **974 tests passed**, branch coverage **97.72%** (gate 95%; the Streamlit UI is reported separately).
+- Browser end-to-end (Playwright, headless Chrome): **6 passed**.
+- Lint and format (ruff), secret-pattern scan, ten synthetic scenarios (10/10), offline demo run, and evaluation reproducibility (all committed reports reproduce their digests).
+- Dependency audit: see "Known limitations".
+
+## Governance controls
+Human approval before any (simulated) outcome; roles without decision rights (administrator, operations, auditor); hash-chained append-only audit with allow-listed details (ids, statuses, counts);
+policy/product values and gates in versioned config; frozen held-out data and predefined acceptance criteria; a failed gate is never bypassed silently (exceptions need a different human than the requester);
+local-model evaluation requires a human-typed confirmation at an interactive terminal. Constraints are enumerated in `CLAUDE.md`.
+
+## Known limitations
+- Not production-ready: no SSO, no scale-out, no live integrations, no booking/disbursement; the demo binds to loopback only.
+- AI safety: the fresh 3.0.0 held-out fails three gates; injection detection is lexical (English-centric; Arabic unsupported) and incomplete; hardened code not re-evaluated on a real model.
+- One author wrote the detector, labels and cases, so held-out independence is limited. All data is synthetic and samples are small.
+- The audit log is hash-chained but not tamper-proof; the checkpoint anchor is on the same host.
+- The container configuration was never built (Docker unavailable) and is untested.
+- Dependency advisory: `pip-audit` reports Pillow (transitive, via Streamlit) with no fixed release at the time of writing; accepted for a loopback-only demo, see `docs/DEPENDENCIES.md`.
+- Dependabot PRs for GitHub Actions are open and unmerged until verified.
 
 ## Install
 Requires Python 3.11+.

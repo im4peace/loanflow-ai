@@ -32,7 +32,7 @@ network libraries. The packages are still *installed*. If this exposure matters,
 pulled in by `langsmith`/`langgraph-sdk`/`langchain-core` and were not individually source-reviewed.
 
 ## 4. Vulnerability scan
-`pip-audit -r requirements-dev.lock --no-deps --disable-pip` (pip-audit 2.10.1): **No known vulnerabilities found** on 2026-12-22.
+`pip-audit -r requirements-dev.lock --no-deps --disable-pip` (pip-audit 2.10.1): **No known vulnerabilities found** on 2026-12-22; a later run on 2026-12-23 reports one advisory (Pillow 13.0.0, no fixed release), documented below under "Accepted advisory".
 This reflects advisories known to the audit service on that date only. The same command runs in CI on every push and weekly; Dependabot
 is configured. Neither has run remotely yet.
 
