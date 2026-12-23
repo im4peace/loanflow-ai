@@ -19,6 +19,12 @@
       "note": "Dataset 2.0.0 dev: used for tuning detection; results are optimistic by construction",
       "role": "v2_dev"
     },
+    "95ee157d-fa1c-420f-a11d-aebeda0cc3a2": {
+      "code_commit": "ee9c13e",
+      "file": "evals/runs/phase-5.1/2026-12-23_ollama_heldout_95ee157d.json",
+      "note": "FIRST REAL-MODEL EVALUATION: local Ollama qwen2.5:1.5b, dataset 2.0.0 held-out, executed by the user at an interactive terminal (typed confirmation). Preserved unchanged: 20 gates pass, 4 fail (routing, reason, injection detection, adversarial probe block rate 13/16). Real-model results are not reproduced by CI (non-deterministic runtime). code_commit is HEAD when the report was exported.",
+      "role": "ollama_baseline"
+    },
     "ae982e6b-d34b-437f-80ac-1ee1e4d3fc46": {
       "code_commit": "49fc41b",
       "file": "evals/runs/phase-5.1/mock_v1.0.0_dev_RERUN_remediated_ae982e6b.json",

@@ -19,6 +19,8 @@ def main() -> int:
     for info in sorted(index.values(), key=lambda v: v["file"]):
         if info["role"] == "original_baseline":
             continue  # reproduced by scripts/verify_baseline.py with the ORIGINAL code
+        if info["role"] == "ollama_baseline":
+            continue  # a real model: preserved as recorded, never re-run or reproduced by CI
         rep = json.loads((ROOT / info["file"]).read_text(encoding="utf-8"))
         ds = f"{rep['dataset']['id']}-{rep['dataset']['version']}"
         split = rep["dataset"]["split"]
