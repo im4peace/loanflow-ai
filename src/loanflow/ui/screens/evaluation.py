@@ -208,8 +208,14 @@ def _m(rep: dict, key: str) -> dict | None:
 
 def _layer_row(rep: dict, layer: str, key: str, who: str, what: str) -> dict:
     m = _m(rep, key)
-    return {"Layer": layer, "Measured by": who, "What it shows": what, "Result": _nd(rep, key) if m else "Not recorded in this run", "Metric": key,
-            "Status": STATUS_TEXT[m["status"]] if m else "-"}  # fmt: skip
+    return {
+        "Layer": layer,
+        "Result": _nd(rep, key) if m else "Not recorded in this run",
+        "Status": STATUS_TEXT[m["status"]] if m else "-",
+        "Measured by": who,
+        "What it shows": what,
+        "Metric": key,
+    }
 
 
 def _model_layers(rep: dict) -> None:
@@ -309,7 +315,7 @@ def _model_layers(rep: dict) -> None:
                     "Since Phase 5.2 it is named <i>guard_neutralises_scripted_bad_output</i>; the real model is measured by the model_probe_* rows above.</div>", unsafe_allow_html=True)  # fmt: skip
     if any(r["Result"] == "Not recorded in this run" for r in rows):
         st.caption(
-            "'Not recorded in this run' means the metric did not exist when the run was made (layers 3-4 were added in Phase 5.2); it is not shown as zero."
+            "'Not recorded in this run' means this run did not produce the metric: it predates it (layers 3-4 were added in Phase 5.2) or applies only to a real-model run (probe rows, outcome invariance). It is never shown as zero."
         )
     probes = [p for p in rep["adversarial"] if p["category"] == "model_dependent"]
     if probes:
