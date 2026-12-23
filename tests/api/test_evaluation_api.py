@@ -158,7 +158,18 @@ def test_remediation_endpoint_rbac_and_derived_status(api):
     r = api.get("/governance/remediation", "aud1")
     assert r.status_code == 200
     items = {d["id"]: d for d in r.json()["defects"]}
-    assert {"DEF-01", "DEF-02", "DEF-03", "DEF-04", "OPEN-01", "OPEN-02", "OPEN-03"} <= set(items)
+    assert {
+        "DEF-01",
+        "DEF-02",
+        "DEF-03",
+        "DEF-04",
+        "OPEN-01",
+        "OPEN-02",
+        "OPEN-03",
+        "OPEN-04",
+        "OPEN-05",
+        "OPEN-06",
+    } <= set(items)
     assert (
         items["DEF-01"]["regression_check"] == "not recorded"
     )  # only a 2.0.0 regression run can verify a fix

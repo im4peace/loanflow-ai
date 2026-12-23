@@ -31,9 +31,7 @@ def _record_mock_evaluations(state) -> None:
     from loanflow.workflow.identity import SYSTEM
 
     root = Path(__file__).resolve().parents[1]
-    files = sorted(root.glob("evals/runs/*.json")) + sorted(
-        root.glob("evals/runs/phase-5.1/*.json")
-    )
+    files = sorted(root.glob("evals/runs/*.json")) + sorted(root.glob("evals/runs/phase-*/*.json"))
     files = [f for f in files if f.name != "index.json"]
     reports = sorted(
         (RunReport.model_validate_json(f.read_text(encoding="utf-8")) for f in files),

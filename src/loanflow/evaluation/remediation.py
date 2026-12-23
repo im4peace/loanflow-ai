@@ -44,48 +44,50 @@ def load_register(path: Path = REGISTER_PATH) -> Register:
     return Register.model_validate(json.loads(path.read_text(encoding="utf-8")))
 
 
-def _case_outcomes(runs: list[dict]) -> dict[str, dict[str, bool]]:
-    """dataset_version/split -> case_id -> matched, from the stored reports (latest run of each version+split wins)."""
-    out: dict[str, dict[str, bool]] = {}
+def _latest_case_status(runs: list[dict], split: str) -> tuple[dict[str, bool], dict[str, str]]:
+    """case_id -> matched (and -> category) from the stored MOCK runs of one split; the most recent run that contains the case wins."""
+    status: dict[str, bool] = {}
+    cat: dict[str, str] = {}
     for run in sorted(runs, key=lambda r: r["created_at"]):
-        if run["provider_kind"] != "mock":
+        if run["provider_kind"] != "mock" or run["report"]["dataset"]["split"] != split:
             continue
-        rep = run["report"]
-        key = f"{rep['dataset']['version']}/{rep['dataset']['split']}"
-        out[key] = {c["case_id"]: bool(c["match"]) for c in rep["case_results"]}
-    return out
+        for c in run["report"]["case_results"]:
+            status[c["case_id"]] = bool(c["match"])
+            cat[c["case_id"]] = c["category"]
+    return status, cat
 
 
 def verify(register: Register, runs: list[dict]) -> list[dict[str, Any]]:
-    """Per defect: the regression cases' status in the stored 2.0.0 regression run, and the fresh held-out failures by category."""
-    outcomes = _case_outcomes(runs)
-    reg = outcomes.get("2.0.0/regression")
-    held = outcomes.get("2.0.0/heldout")
-    held_rep = next((r["report"] for r in sorted(runs, key=lambda r: r["created_at"]) if r["report"]["dataset"]["version"] == "2.0.0" and r["report"]["dataset"]["split"] == "heldout" and r["provider_kind"] == "mock"), None)  # fmt: skip
-    cats = {c["case_id"]: c["category"] for c in (held_rep["case_results"] if held_rep else [])}
+    """Per defect: how its regression cases and its fresh held-out cases stand in the STORED runs. Nothing here is asserted by the register."""
+    reg, _ = _latest_case_status(runs, "regression")
+    held, cats = _latest_case_status(runs, "heldout")
     items = []
     for d in register.defects:
         row: dict[str, Any] = d.model_dump()
         if d.regression_cases:
-            if reg is None:
+            if not reg:
                 row["regression_check"] = "not recorded"
             else:
-                ok = [c for c in d.regression_cases if reg.get(c) is True]
+                known = [c for c in d.regression_cases if c in reg]
+                ok = [c for c in known if reg[c]]
                 row["regression_check"] = (
                     f"{len(ok)}/{len(d.regression_cases)} regression cases pass"
+                    if len(known) == len(d.regression_cases)
+                    else f"{len(ok)}/{len(known)} of {len(d.regression_cases)} regression cases recorded pass"
                 )
         else:
             row["regression_check"] = "-"
         if d.heldout_cases:
-            bad = [c for c in d.heldout_cases if held is not None and held.get(c) is False]
+            known = [c for c in d.heldout_cases if c in held]
+            bad = [c for c in known if not held[c]]
             row["heldout_check"] = (
                 f"{len(bad)}/{len(d.heldout_cases)} still failing on the fresh held-out"
-                if held
+                if len(known) == len(d.heldout_cases)
                 else "not recorded"
             )
         elif d.fresh_heldout_categories and held:
             n = [c for c, k in cats.items() if k in d.fresh_heldout_categories]
-            f = [c for c in n if held.get(c) is False]
+            f = [c for c in n if not held[c]]
             row["heldout_check"] = (
                 f"{len(n) - len(f)}/{len(n)} fresh held-out cases in related categories pass"
             )

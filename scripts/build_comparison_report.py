@@ -51,7 +51,7 @@ def main() -> None:
     reps = []
     for f in sorted(
         glob.glob(str(ROOT / "evals/runs/*.json"))
-        + glob.glob(str(ROOT / "evals/runs/phase-5.1/*.json"))
+        + glob.glob(str(ROOT / "evals/runs/phase-*/*.json"))
     ):
         if f.endswith("index.json"):
             continue

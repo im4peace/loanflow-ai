@@ -101,7 +101,7 @@ def _import_committed(state):
 
     root = Path(__file__).resolve().parents[2]
     files = sorted(glob.glob(str(root / "evals/runs/*.json"))) + sorted(
-        glob.glob(str(root / "evals/runs/phase-5.1/*.json"))
+        glob.glob(str(root / "evals/runs/phase-*/*.json"))
     )
     reports = sorted(
         (
@@ -118,7 +118,7 @@ def _import_committed(state):
 
 def test_committed_reports_import_with_verified_digests_and_roles(client, state):
     reports = _import_committed(state)
-    assert len(reports) == 8
+    assert len(reports) == 11
     api, _ = _api_for(client, "aud1")
     rem = api.remediation()
     assert set(rem["run_roles"]) == {r.run_id for r in reports}
@@ -126,6 +126,9 @@ def test_committed_reports_import_with_verified_digests_and_roles(client, state)
     assert by_role == {
         "ollama_baseline",
         "original_baseline",
+        "v3_dev",
+        "v3_fresh_heldout",
+        "v3_regression",
         "rerun_v1_remediated",
         "v2_regression",
         "v2_dev",
@@ -147,8 +150,14 @@ def test_remediation_status_is_derived_from_stored_runs_not_asserted(client, sta
         and "fresh held-out" in after["DEF-04"]["heldout_check"]
     )
     assert (
-        after["OPEN-01"]["heldout_check"] == "4/4 still failing on the fresh held-out"
-    )  # open items stay visibly open
+        after["OPEN-01"]["regression_check"] == "4/4 regression cases pass"
+    )  # former 2.0.0 held-out failures, now regression tests
+    for oid, n in (
+        ("OPEN-04", 8),
+        ("OPEN-05", 4),
+        ("OPEN-06", 2),
+    ):  # open items stay visibly open, counted from the stored 3.0.0 held-out
+        assert after[oid]["heldout_check"] == f"{n}/{n} still failing on the fresh held-out", oid
 
 
 def test_dashboard_shows_baseline_failures_unchanged_and_the_noncomparability_warning(
